@@ -145,6 +145,11 @@ class ApiException extends RuntimeException
         return new self('session_not_active', $message, 409);
     }
 
+    public static function warmupUnavailable(string $message = 'The warm-up game is only for your very first game.'): self
+    {
+        return new self('warmup_unavailable', $message, 409);
+    }
+
     public static function itemAlreadyAnswered(): self
     {
         return new self('item_already_answered', 'This item has already been answered.', 409);

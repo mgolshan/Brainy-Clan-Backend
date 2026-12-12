@@ -92,7 +92,8 @@ return [
                 'summary' => 'A short list on Home that helps you set things up. Skip it any time.',
                 'steps' => [
                     'After you sign up, the **Getting started** card on **Home** shows a few steps for you (teachers see **Set up your class**). It counts how many are done.',
-                    'Tap a step to do it. Steps like your first game or your first goal tick by themselves once you have done them, on any device.',
+                    'Tap a step to do it. **Play a quick warm-up** is your first game: just {warmup_items} easy questions, so you see how playing works. Your points count, and you can pick any category after that.',
+                    'Steps like your first game or your first goal tick by themselves once you have done them, on any device.',
                     'Not needed? Tap **Hide** on the card. It stays hidden on all your devices.',
                 ],
                 'tip' => 'Hiding the list never stops you from playing, and everything in it is also in the normal tabs. The small tips on Play, goals and Chat show once. Want it back? Go to **Profile** and tap **Show the getting started checklist**; your progress is kept.',

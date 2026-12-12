@@ -70,6 +70,18 @@ class AddSessionItems
         return $this->store($session, $slots, $redemption, $isNew);
     }
 
+    /**
+     * Stores exactly these content items as the first items of a new session (the warm-up game,
+     * which is never topped up): one insert plus one history upsert, like handle().
+     *
+     * @param  Collection<int, ContentItem>  $items
+     * @return Collection<int, SessionItem>
+     */
+    public function addContent(PlaySession $session, Collection $items): Collection
+    {
+        return $this->store($session, $items->map(fn (ContentItem $item) => ['content' => $item])->values()->all(), redemption: false, isNew: true);
+    }
+
     public function topUp(PlaySession $session): void
     {
         $needed = ($session->target_points - $session->points) + ($session->blunder_cap - $session->mistakes);

@@ -32,6 +32,7 @@ Milestones are defined in `docs/PLAN.md`.
 | B12 Plans — step 3a adult seats (2026-11-20) | Done | Policy `limits.max_adults` (tier setting, classroom 2, others null), 403 `adult_limit_reached` on adult invites (active adults + pending adult invites, two count queries), admins must be adults on every tier (422 on `role`, on change only), help center lines. Next: rest of step 3 (consent, roster, code cards, summary, new year) |
 | B12 Plans — step 3 Classroom tools (2026-11-21) | Done | Consent statement (`POST /family/classroom/consent`, `GET /legal` `classroom_consent`, `/legal/classroom` en+fr draft, consent type `classroom`), Family `classroom` setup state, `classroom` middleware (403 `plan_required` / 409 `classroom_consent_required` before validation), roster bulk add, 14-day code cards (tier setting `sign_in_codes.card_ttl_days`, 10/h per family), class summary JSON + CSV (constant queries), archive & new year (`season_started_at`: leaderboard + goal progress count from the season, ledger untouched), admin Classroom section, help center section, landing card. Next: step 4 (FTUE) |
 | B12 Plans — step 4 FTUE / onboarding (2026-11-21) | Done | `GET /me/onboarding`, `POST /me/onboarding/{step}`, `POST /me/onboarding/dismiss` (auth, no family needed) per the app's FTUE-CONTRACT.md: per-user progress (`onboarding_progress`), 24 step keys (14 manual, 10 derived from real data, stored once true), 422 on unknown/derived keys, server-picked `flow` + `required_steps` / `optional_steps` (additive), constant queries (≤ 1 derive query), export + erasure, help center article. B12 done on the backend |
+| FTUE warm-up game (2026-12-12) | Done | `POST /play/sessions { mode: "warmup" }`: `play.warmup_items` (2) easy multiple-choice items in a server-picked category, completed after the last answer, counts normally, completes `first_game`; 409 `warmup_unavailable` once the first game is done; session `mode` |
 
 ## Next up
 
@@ -392,6 +393,30 @@ curl http://localhost:8080/api/v1/health
 - Production image: see `docs/DEPLOY.md` "Local test of the production image"; backups: DEPLOY.md section 9.
 
 ## Log
+
+### 2026-12-12 FTUE warm-up game (Moe: "the first game takes too long")
+- **Contract:** API.md "Warm-up game (FTUE, 2026-12-12)" (written first for the app agent), error table and
+  changelog. `POST /play/sessions { mode: "warmup" }` (no `category_id`): exactly `play.warmup_items` (default 2,
+  clamped 1–5) easy `multiple_choice` items (difficulty ≤ `play.warmup_max_difficulty`, 2; easiest first, least seen),
+  in the first category of `play.warmup_categories` (science-nature, world-geography, food-world, our-planet) the
+  member may play (age, tier lock) with enough items. Completed after the last answer, right or wrong (never failed,
+  no second chance). Counts like a normal game; completes `first_game`. Only while `first_game` is not done
+  (stored for the user, or a completed/failed session): else 409 `warmup_unavailable` (also when nothing fits).
+  Session gains `mode` (`normal` | `warmup`) on every session.
+- **Code:** migrations `2026_12_12_100000_add_mode_to_play_sessions`, `2026_12_12_100100_add_warmup_settings` (global
+  settings, only missing keys, like the owner-age migration); `PolicySeeder`; `PolicyResolver::warmupRules()` +
+  defaults; `StartSession::warmup()` (shared create/abandon), `PickContentItems::warmup()`,
+  `AddSessionItems::addContent()` (one insert + one history upsert), `SubmitAnswer` (warm-up completes when no
+  unanswered item is left), `SessionResource` (`mode`; no ad/redemption offer on a warm-up), `StartSessionRequest`
+  (`mode`), `ApiException::warmupUnavailable()`, `ErrorCodes`. Help center en + fr checklist article: the warm-up
+  step (labels match the app: "Play a quick warm-up" / "Faire un petit échauffement"), placeholder `{warmup_items}`.
+- **Tests:** `WarmupGameTest` (15): count = setting, only easy multiple-choice items (easiest first, no wisdom cards),
+  category order / skips (too hard, age-hidden, tier-locked), item age range, completed after the last answer
+  (right or wrong), points in the ledger, `first_game` done, 409 after a completed or failed game or a stored
+  `first_game`, restart abandons the older warm-up, invalid `mode` 422, constant queries (start with 2 vs 5 items,
+  answers). Dev DB migrated; picker checked on dev MySQL content.
+- **Checks:** Pint and PHPStan clean; related files (Play, PlayQueryCount, PlayFixes, UnfinishedSessions, Onboarding,
+  ApiDocs, PolicyResolver, WarmupGame) 108 passed; full suite `--parallel`: **1461 passed, 1 skipped** (880 s).
 
 ### 2026-11-21 Minimum age 18 for every plan (Moe's decision)
 - **Rule:** creating a family on any plan and self sign-up (email, Google, Apple, Facebook) need 18+, like

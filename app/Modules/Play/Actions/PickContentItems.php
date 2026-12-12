@@ -24,6 +24,9 @@ class PickContentItems
      * value from the column: `difficulty` is UNSIGNED on MySQL, where `difficulty - 5` with
      * difficulty 2 overflows (SQLSTATE 22003) instead of going negative. Portable (MySQL, SQLite).
      */
+    /** The only challenge type of a warm-up game: the simplest way to learn how playing works. */
+    public const string WARMUP_TYPE = 'multiple_choice';
+
     public const string DIFFICULTY_DISTANCE_SQL = 'CASE WHEN content_items.difficulty >= ? THEN content_items.difficulty - ? ELSE ? - content_items.difficulty END';
 
     /**
@@ -95,6 +98,28 @@ class PickContentItems
         }
 
         return $picked->values();
+    }
+
+    /**
+     * Warm-up game (docs/API.md "Warm-up game"): easy multiple-choice items only (difficulty up to
+     * $maxDifficulty), easiest first, then least seen. Same age and locale rules as every session.
+     *
+     * @return Collection<int, ContentItem>
+     */
+    public function warmup(FamilyMember $member, int $categoryId, int $count, int $maxDifficulty): Collection
+    {
+        if ($count <= 0 || ! $this->registry->isActive(self::WARMUP_TYPE)) {
+            return new Collection;
+        }
+
+        return $this->query($member, $categoryId, [])
+            ->where('content_items.type_key', self::WARMUP_TYPE)
+            ->where('content_items.difficulty', '<=', $maxDifficulty)
+            ->orderBy('content_items.difficulty')
+            ->orderByRaw('COALESCE(h.times_seen, 0)')
+            ->inRandomOrder()
+            ->limit($count)
+            ->get();
     }
 
     /**

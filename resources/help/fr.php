@@ -86,7 +86,8 @@ return [
                 'summary' => 'Une courte liste sur l’Accueil pour tout préparer. Passez-la quand vous voulez.',
                 'steps' => [
                     'Après l’inscription, la carte **Bien démarrer** sur l’**Accueil** propose quelques étapes (les enseignants voient **Préparez votre classe**). Elle compte celles qui sont faites.',
-                    'Touchez une étape pour la faire. Des étapes comme votre première partie ou votre premier objectif se cochent toutes seules une fois faites, sur tous vos appareils.',
+                    'Touchez une étape pour la faire. **Faire un petit échauffement** est votre première partie : seulement {warmup_items} questions faciles, pour découvrir comment on joue. Vos points comptent, et vous pouvez ensuite choisir n’importe quelle catégorie.',
+                    'Des étapes comme votre première partie ou votre premier objectif se cochent toutes seules une fois faites, sur tous vos appareils.',
                     'Pas besoin ? Touchez **Masquer** sur la carte. Elle reste masquée sur tous vos appareils.',
                 ],
                 'tip' => 'Masquer la liste ne vous empêche jamais de jouer, et tout ce qu’elle contient se trouve aussi dans les onglets habituels. Les petites astuces sur Jouer, les objectifs et Messages s’affichent une seule fois. Pour la retrouver, allez dans **Profil** et touchez **Afficher la liste pour bien démarrer** ; votre progression est conservée.',

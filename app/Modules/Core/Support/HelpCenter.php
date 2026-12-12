@@ -260,6 +260,7 @@ class HelpCenter
             'target' => (string) max(1, (int) $this->policy->setting('play.target_points', 'free')),
             'lives' => (string) max(1, (int) ceil(max(1, (int) $this->policy->setting('play.target_points', 'free')) * (int) $this->policy->setting('play.blunder_cap_pct', 'free') / 100)),
             'redemption_items' => (string) max(1, (int) $this->policy->setting('play.redemption_items', 'free')),
+            'warmup_items' => (string) min(5, max(1, (int) $this->policy->setting('play.warmup_items', 'free'))),
             'free_members' => (string) (int) $this->policy->setting('limits.max_members', 'free'),
             'family_members' => (string) $this->policy->maxMembersFor(Family::TIER_FAMILY),
             'big_clan_members' => (string) $this->policy->maxMembersFor(Family::TIER_BIG_CLAN),

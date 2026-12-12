@@ -50,6 +50,7 @@ and add a line to the changelog at the bottom.
 | `social_account_taken` | 409 | That Google/Facebook account is linked to another user |
 | `last_sign_in_method` | 409 | Can't unlink the only way this user can sign in |
 | `family_owner_cannot_leave` | 409 | The family owner must delete the family (or be its only member) to delete their account |
+| `warmup_unavailable` | 409 | Warm-up game not available: first game already done, or no warm-up content fits the member (see Play → "Warm-up game") |
 | `session_not_active` | 409 | Play session is not in a state that allows this action |
 | `item_already_answered` | 409 | Session item was already answered |
 | `second_chance_unavailable` | 403 | No second chance of that method left / allowed |
@@ -436,6 +437,57 @@ Challenge payloads). A wrong answer is always 1 mistake.
   unfinished session (`active`, `failed` or `redemption`), so the app can offer "Continue your game".
   Starting a new session (`POST /play/sessions`) abandons the member's previous unfinished sessions.
   Sessions with no answer for **24 hours** are abandoned automatically (hourly job).
+
+### Warm-up game (FTUE, 2026-12-12)
+A very short, easy first game for the onboarding `first_game` step: **2 questions** (setting), so a new
+user learns how playing works in a few seconds. It is a normal play session with `mode: "warmup"`; every
+other play endpoint works on it unchanged.
+
+**Request** — the existing start endpoint, one new optional field:
+```
+POST /play/sessions
+{ "mode": "warmup" }
+```
+- `mode`: `"normal"` (default when absent) | `"warmup"`. Any other value → 422 `validation_failed` on `mode`.
+- With `mode: "warmup"` the **server picks the category**: `category_id` is not needed and is ignored
+  when sent. With `mode: "normal"` (or no `mode`) `category_id` stays required, exactly as before.
+- Auth + family needed (same middleware as every `/play/*` route; without a family 409 `no_family`).
+
+**Who may start one:** a member whose `first_game` is **not done yet**: the user's onboarding has no
+stored `first_game` **and** the member has no `completed` or `failed` session. Otherwise →
+**409 `warmup_unavailable`**. The app then simply opens the normal category picker (no retry).
+Starting a warm-up abandons the member's other unfinished sessions, like any new game (so starting it
+twice is fine).
+
+**Response** — **201**, the normal shape `{ data: { session: Session, items: SessionItem[] } }`:
+- `items`: **exactly N** items, N = setting `play.warmup_items` (default **2**, clamped 1–5; resolved by
+  `PolicyResolver` like the other `play.*` settings: age band > tier > global). Never topped up.
+- All items are **`multiple_choice`** (1 point each) — no puzzles, no wisdom cards — and **easy**:
+  difficulty ≤ `play.warmup_max_difficulty` (default **2**), easiest first, least-seen first.
+- Same content rules as a normal session: published items, item age range contains the member's age,
+  the member's locale (English only without a translation), category visible for the member's age and
+  **not tier-locked** (`category_not_allowed` rules).
+- Category: the first slug in the setting `play.warmup_categories` (default
+  `["science-nature", "world-geography", "food-world", "our-planet"]`) that the member may play and that
+  has ≥ N such items. None fits (e.g. a very young child) → **409 `warmup_unavailable`**.
+- Session: `mode: "warmup"`, `target_points: N`, `blunder_cap: N`, `category_id` = the picked category.
+
+**Playing it:** answer with `POST /play/sessions/{id}/answers` as usual (the server checks every
+answer). The session becomes **`completed` after the N-th answer, right or wrong** — a warm-up never
+goes `failed`, so second chance and redemption do not apply (409 `session_not_active` if called).
+`points` = the points of the correct answers (0..N). `abandon`, `GET /play/sessions/{id}` and
+`GET /play/sessions/current` work as usual (the current session may be a warm-up; check `mode`).
+
+**What it counts for** — exactly like a normal game: points go to the ledger (the user sees them),
+streak, leaderboard, goal progress (the items' category), stats, item history, world unlocks and the
+"family activity" notification. Completing it makes `first_game` done (derived, `GET /me/onboarding`).
+
+**Session object** gains `mode` (`"normal"` | `"warmup"`) on **every** session (additive; older
+sessions are `"normal"`).
+
+**Errors:** 409 `warmup_unavailable` (first game already done, or no warm-up content fits the member),
+422 `validation_failed` (`mode` invalid), plus the usual 401 / 409 `no_family` / 429. An older server
+answers 422 on `category_id` (it does not know `mode`): the app falls back to the category picker.
 
 ### Challenge payloads (`type` → `payload`, `response`, `correct_response`)
 
@@ -1348,3 +1400,4 @@ before store submission** (the pages show a "Draft" banner until `LEGAL_DRAFT=fa
 - 2026-11-21 — Onboarding / FTUE (B12 step 4, backend built): `GET /me/onboarding`, `POST /me/onboarding/{step}`, `POST /me/onboarding/dismiss` (auth, no family needed), Onboarding object `{ steps, dismissed_at, flow, required_steps, optional_steps }` with 24 step keys (manual and server-derived; derived steps are stored once true and stay done), unknown or derived `{step}` → 422 `validation_failed` on `step`; contract from the app's FTUE-CONTRACT.md plus the additive `flow` / `required_steps` / `optional_steps`; `/me/export` gains `onboarding`; the progress is erased with the account. No new error codes.
 - 2026-11-21 — Classroom notes (no shape change): the app's teacher sign-up door ("I'm a teacher — create a class") uses the same account and calls; known limit accepted for launch: one login belongs to one family or one class (`POST /families` → 409 `already_in_family`).
 - 2026-11-21 — Owner ages: the minimum age is now **18 for every plan**. `family.owner_min_age` 16 → 18 (data migration), same as `classroom.owner_min_age`. Self sign-up (`POST /auth/register`, social sign-up) is again adults only (13–17 → 422 on `birth_year`); `POST /families` under 18 → 403 `owner_too_young` with `min_age: 18`; an invited teen signing in with or linking Google / Apple / Facebook → 403 `forbidden` (as before 2026-11-20). No shape change; both settings stay configurable.
+- 2026-12-12 — Warm-up game (FTUE): `POST /play/sessions` accepts `mode: "warmup"` (no `category_id`; server picks an easy category) → exactly `play.warmup_items` (default 2) easy `multiple_choice` items; `completed` after the last answer, right or wrong (never `failed`); counts like a normal game and completes `first_game`; only while `first_game` is not done, else 409 `warmup_unavailable` (also when no warm-up content fits). Session gains `mode` (`normal` | `warmup`). New error code `warmup_unavailable` (409).

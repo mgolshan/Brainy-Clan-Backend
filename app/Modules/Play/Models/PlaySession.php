@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int $family_id
  * @property int $member_id
  * @property int $category_id
+ * @property string $mode
  * @property int $target_points
  * @property int $blunder_cap
  * @property int $mistakes
@@ -28,9 +29,14 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $completed_at
  * @property-read FamilyMember $member
  */
-#[Fillable(['family_id', 'member_id', 'category_id', 'target_points', 'blunder_cap', 'mistakes', 'points', 'second_chances_used', 'redemption_failed', 'status', 'started_at', 'completed_at'])]
+#[Fillable(['family_id', 'member_id', 'category_id', 'mode', 'target_points', 'blunder_cap', 'mistakes', 'points', 'second_chances_used', 'redemption_failed', 'status', 'started_at', 'completed_at'])]
 class PlaySession extends Model
 {
+    public const string MODE_NORMAL = 'normal';
+
+    /** The short FTUE first game (docs/API.md "Warm-up game"): completed after its last answer. */
+    public const string MODE_WARMUP = 'warmup';
+
     public const string STATUS_ACTIVE = 'active';
 
     public const string STATUS_REDEMPTION = 'redemption';
@@ -43,6 +49,11 @@ class PlaySession extends Model
 
     /** Resumable: the app offers "Continue your game" (`GET /play/sessions/current`). */
     public const array UNFINISHED_STATUSES = [self::STATUS_ACTIVE, self::STATUS_FAILED, self::STATUS_REDEMPTION];
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'mode' => self::MODE_NORMAL,
+    ];
 
     protected function casts(): array
     {
@@ -88,6 +99,11 @@ class PlaySession extends Model
     public function secondChances(): HasMany
     {
         return $this->hasMany(SecondChance::class);
+    }
+
+    public function isWarmup(): bool
+    {
+        return $this->mode === self::MODE_WARMUP;
     }
 
     public function isFinished(): bool

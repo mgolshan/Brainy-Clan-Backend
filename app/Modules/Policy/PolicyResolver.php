@@ -35,6 +35,9 @@ class PolicyResolver
         'play.target_points' => 10,
         'play.blunder_cap_pct' => 30,
         'play.redemption_items' => 3,
+        'play.warmup_items' => 2,
+        'play.warmup_max_difficulty' => 2,
+        'play.warmup_categories' => ['science-nature', 'world-geography', 'food-world', 'our-planet'],
         'invites.ttl_days' => 7,
         'sign_in_codes.ttl_minutes' => 15,
         'sign_in_codes.card_ttl_days' => 14,
@@ -450,6 +453,25 @@ class PolicyResolver
             'target_points' => $target,
             'blunder_cap' => max(1, (int) ceil($target * $pct / 100)),
             'redemption_items' => max(1, (int) $this->setting('play.redemption_items', $tier, $band)),
+        ];
+    }
+
+    /**
+     * The FTUE warm-up game (docs/API.md "Warm-up game"): how many questions (1–5), the hardest
+     * difficulty allowed and the category slugs to try, in order.
+     *
+     * @return array{items: int, max_difficulty: int, category_slugs: list<string>}
+     */
+    public function warmupRules(FamilyMember $member): array
+    {
+        $tier = $member->family->tier;
+        $band = $this->bandForMember($member)?->code;
+        $slugs = $this->setting('play.warmup_categories', $tier, $band);
+
+        return [
+            'items' => min(5, max(1, (int) $this->setting('play.warmup_items', $tier, $band))),
+            'max_difficulty' => max(1, (int) $this->setting('play.warmup_max_difficulty', $tier, $band)),
+            'category_slugs' => is_array($slugs) ? array_values(array_filter($slugs, 'is_string')) : [],
         ];
     }
 

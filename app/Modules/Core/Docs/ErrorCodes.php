@@ -36,6 +36,7 @@ final class ErrorCodes
         'last_sign_in_method' => ['status' => 409, 'meaning' => 'Can\'t unlink the only way this user can sign in'],
         'family_owner_cannot_leave' => ['status' => 409, 'meaning' => 'The family owner must delete the family (or be its only member) to delete their account'],
         'session_not_active' => ['status' => 409, 'meaning' => 'Play session is not in a state that allows this action'],
+        'warmup_unavailable' => ['status' => 409, 'meaning' => 'Warm-up game not available: first game already done, or no warm-up content fits the member (see Play → "Warm-up game")'],
         'item_already_answered' => ['status' => 409, 'meaning' => 'Session item was already answered'],
         'ad_reward_pending' => ['status' => 409, 'meaning' => 'Rewarded-ad callback not received yet — retry shortly'],
         'subscription_exists' => ['status' => 409, 'meaning' => 'The family already has an active plan (store or web)'],

@@ -119,7 +119,19 @@ class SubmitAnswer
             $session->mistakes++;
         }
 
-        if ($session->points >= $session->target_points) {
+        if ($session->isWarmup()) {
+            // The warm-up game ends after its last item, right or wrong; it never fails.
+            $finished = ! SessionItem::query()
+                ->where('play_session_id', $session->id)
+                ->where('is_redemption', false)
+                ->whereNull('answered_at')
+                ->exists();
+
+            if ($finished || $session->points >= $session->target_points) {
+                $session->status = PlaySession::STATUS_COMPLETED;
+                $session->completed_at = now();
+            }
+        } elseif ($session->points >= $session->target_points) {
             $session->status = PlaySession::STATUS_COMPLETED;
             $session->completed_at = now();
         } elseif ($session->mistakes >= $session->blunder_cap) {

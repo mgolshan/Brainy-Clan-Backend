@@ -32,11 +32,19 @@ class SessionController
      * Picks items from the category subtree in the member's difficulty range (least seen first) or
      * generates them (Sudoku, Math Sprint, brain games). Items never contain answers. 403
      * `category_not_allowed`.
+     *
+     * `mode: "warmup"` starts the FTUE warm-up game instead: a few easy multiple-choice items in a
+     * server-picked category (`play.warmup_items`, default 2), completed after the last answer.
+     * Only while the member's first game is not done: 409 `warmup_unavailable` otherwise, or
+     * when no warm-up content fits the member.
      */
-    #[ApiErrors('category_not_allowed')]
+    #[ApiErrors('category_not_allowed', 'warmup_unavailable')]
     public function store(StartSessionRequest $request, StartSession $start): JsonResponse
     {
-        $session = $start->handle($this->currentMember($request), $request->integer('category_id'));
+        $member = $this->currentMember($request);
+        $session = $request->isWarmup()
+            ? $start->warmup($member)
+            : $start->handle($member, $request->integer('category_id'));
 
         return (new SessionPayload($session))->response()->setStatusCode(201);
     }

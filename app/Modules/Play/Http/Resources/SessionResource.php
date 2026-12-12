@@ -22,10 +22,13 @@ class SessionResource extends JsonResource
         $session = $this->resource;
         $session->loadMissing('member.family', 'member.user');
         $rules = app(PolicyResolver::class)->secondChanceForMember($session->member);
+        // A warm-up game never fails, so it never offers a second chance.
+        $warmup = $session->isWarmup();
 
         return [
             'id' => $session->id,
             'category_id' => $session->category_id,
+            'mode' => $session->mode,
             'status' => $session->status,
             'target_points' => $session->target_points,
             'blunder_cap' => $session->blunder_cap,
@@ -35,8 +38,8 @@ class SessionResource extends JsonResource
             'second_chances_used' => $session->second_chances_used,
             'second_chance' => [
                 'free_remaining_today' => $rules['free_remaining_today'],
-                'ad_available' => $rules['ad_allowed'],
-                'redemption_available' => $rules['redemption_allowed'] && ! $session->redemption_failed,
+                'ad_available' => $rules['ad_allowed'] && ! $warmup,
+                'redemption_available' => $rules['redemption_allowed'] && ! $session->redemption_failed && ! $warmup,
             ],
             'started_at' => Iso::format($session->started_at),
             'completed_at' => Iso::format($session->completed_at),

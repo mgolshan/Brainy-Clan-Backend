@@ -615,6 +615,13 @@ Goal: nobody feels lost after signing up. These are the principles; each plan an
   - The server also picks the flow from tier + role (`flow`, `required_steps`, `optional_steps`, additive).
   - Constant query count: at most one query for all derived checks.
   - Erased with the account, part of `/me/export`.
+- **Warm-up first game (2026-12-12, Moe: "the first game takes too long"):** the `first_game` step starts
+  `POST /play/sessions { mode: "warmup" }` — `play.warmup_items` (default 2) easy multiple-choice items
+  (difficulty ≤ `play.warmup_max_difficulty`, 2) in a server-picked category (`play.warmup_categories`, first
+  one the member may play by age and tier with enough items), completed after the last answer, right or wrong
+  (never failed, so no second chance). Counts like a normal game (points, streak, goals, leaderboard) and
+  completes `first_game`. Only while `first_game` is not done, else 409 `warmup_unavailable` (the app opens the
+  category picker). Contract in API.md "Warm-up game (FTUE, 2026-12-12)".
 
 ## Open questions
 - **Answered by Moe (2026-10-22)** — see "Decisions (2026-10-22)" above: iPhone + iPad; Play
