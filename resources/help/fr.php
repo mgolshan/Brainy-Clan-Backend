@@ -138,14 +138,15 @@ return [
                 'steps' => [
                     'Questions de quiz : touchez une des réponses.',
                     'Cartes de sagesse : lisez une courte citation, puis choisissez son idée principale.',
-                    'Sudoku : touchez une case, puis un chiffre. Les grilles font 4×4, 6×6 ou 9×9, et **Notes** permet de noter des idées.',
+                    'Sudoku : touchez une case, puis un chiffre. Les grilles font 4×4, 6×6 ou 9×9, et la touche crayon (**Notes**) permet de noter des idées.',
                     'Sprint de maths : tapez la réponse sur le clavier. Quand le temps est écoulé, vous pouvez encore répondre.',
                     'Jeux de mots : remettez les lettres dans l’ordre, complétez les lettres manquantes ou trouvez les mots cachés en glissant dessus.',
+                    'Chaque casse-tête a un bouton **Comment jouer** en haut : touchez-le pour revoir les règles.',
                 ],
                 'tip' => 'Les **Minuteries calmes** (dans Apparence) donnent plus de temps, sans pression.',
                 'image' => 'game-sudoku',
                 'alt' => 'Un sudoku 4×4 avec le pavé de chiffres et le bouton Notes.',
-                'keywords' => ['quiz', 'choix multiple', 'sudoku', 'maths', 'minuterie', 'anagramme', 'mots cachés', 'sagesse', 'citation', 'casse-tête'],
+                'keywords' => ['quiz', 'choix multiple', 'sudoku', 'maths', 'minuterie', 'anagramme', 'mots cachés', 'sagesse', 'citation', 'casse-tête', 'comment jouer', 'règles'],
             ],
             [
                 'id' => 'brain-games',

@@ -144,14 +144,15 @@ return [
                 'steps' => [
                     'Quiz questions: tap one of the answers.',
                     'Wisdom cards: read a short quote, then pick its main idea.',
-                    'Sudoku: tap a cell, then a number. Grids are 4×4, 6×6 or 9×9, and **Notes** lets you pencil in ideas.',
+                    'Sudoku: tap a cell, then a number. Grids are 4×4, 6×6 or 9×9, and the pencil key (**Notes**) lets you jot down ideas.',
                     'Math Sprint: type the answer on the keypad. When the timer ends you can still answer.',
                     'Word puzzles: unscramble a word, fill in missing letters, or find hidden words by dragging across them.',
+                    'Every puzzle has a **How to play** button at the top: tap it to see the rules again.',
                 ],
                 'tip' => '**Calm timers** (in Appearance) give more time without ticking pressure.',
                 'image' => 'game-sudoku',
                 'alt' => 'A 4×4 Sudoku with the number pad and the Notes button.',
-                'keywords' => ['quiz', 'multiple choice', 'sudoku', 'math', 'timer', 'anagram', 'word search', 'wisdom', 'quote', 'puzzle'],
+                'keywords' => ['quiz', 'multiple choice', 'sudoku', 'math', 'timer', 'anagram', 'word search', 'wisdom', 'quote', 'puzzle', 'how to play', 'rules'],
             ],
             [
                 'id' => 'brain-games',
