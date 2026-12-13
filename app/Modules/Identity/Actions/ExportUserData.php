@@ -7,6 +7,7 @@ use App\Modules\Chat\Models\ChatMessageReaction;
 use App\Modules\Core\Exceptions\ApiException;
 use App\Modules\Core\Support\Iso;
 use App\Modules\Family\Models\FamilyMember;
+use App\Modules\Family\Models\SharedDevice;
 use App\Modules\Goals\Models\GoalPlan;
 use App\Modules\Goals\Models\GoalPlanMember;
 use App\Modules\Identity\Models\Consent;
@@ -24,7 +25,7 @@ use App\Modules\Support\Models\SupportMessageReply;
 /**
  * `GET /me/export` (right of access: PIPEDA, Quebec Law 25, GDPR-style): everything we hold about
  * the user, as plain data. Never includes secrets: no password hash, no API/push tokens, no Apple
- * refresh tokens, no IP hashes. A fixed number of queries however much history there is.
+ * refresh tokens, no IP hashes, no profile PINs or shared device keys. A fixed number of queries however much history there is.
  */
 class ExportUserData
 {
@@ -60,6 +61,13 @@ class ExportUserData
         $memberIds = $memberships->pluck('id')->all();
 
         $preferences = NotificationPreference::query()->whereIn('family_member_id', $memberIds)->get()->keyBy('family_member_id');
+
+        // Shared devices the user turned on (shown for admin memberships; never the device key).
+        $sharedDevices = SharedDevice::query()
+            ->whereIn('created_by_member_id', $memberIds)
+            ->orderBy('id')
+            ->get(['id', 'created_by_member_id', 'name', 'platform', 'created_at'])
+            ->groupBy('created_by_member_id');
 
         $pointEntries = PointEntry::query()
             ->whereIn('member_id', $memberIds)
@@ -117,8 +125,15 @@ class ExportUserData
                 'locale' => $user->locale,
                 'created_at' => Iso::format($user->created_at),
             ],
-            'memberships' => $memberships->map(function (FamilyMember $member) use ($preferences): array {
+            'memberships' => $memberships->map(function (FamilyMember $member) use ($preferences, $sharedDevices): array {
                 $preference = $preferences->get($member->id);
+                $sharedDeviceRows = $member->isAdmin() ? [
+                    'shared_devices' => collect($sharedDevices->get($member->id, []))->map(fn (SharedDevice $device): array => [
+                        'name' => $device->name,
+                        'platform' => $device->platform,
+                        'created_at' => Iso::format($device->created_at),
+                    ])->values()->all(),
+                ] : [];
 
                 return [
                     'id' => $member->id,
@@ -141,6 +156,9 @@ class ExportUserData
                         'reminder_time' => $preference->reminder_time,
                     ] : null,
                     'joined_at' => Iso::format($member->joined_at),
+                    // Whether a profile PIN is set (never the PIN or its hash).
+                    'pin_set' => $member->hasPin(),
+                    ...$sharedDeviceRows,
                 ];
             })->values()->all(),
             'point_entries' => $pointEntries->map(fn (PointEntry $entry): array => [

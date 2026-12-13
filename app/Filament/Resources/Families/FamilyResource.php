@@ -8,6 +8,7 @@ use App\Filament\Resources\Families\Pages\ViewFamily;
 use App\Filament\Resources\Families\RelationManagers\AllMembersRelationManager;
 use App\Filament\Resources\Families\RelationManagers\ConsentsRelationManager;
 use App\Filament\Resources\Families\RelationManagers\InvitesRelationManager;
+use App\Filament\Resources\Families\RelationManagers\SharedDevicesRelationManager;
 use App\Filament\Support\PlanTiers;
 use App\Filament\Support\ReadOnlyForSupport;
 use App\Modules\Billing\Models\Subscription;
@@ -160,6 +161,7 @@ class FamilyResource extends Resource
         return [
             AllMembersRelationManager::class,
             InvitesRelationManager::class,
+            SharedDevicesRelationManager::class,
             ConsentsRelationManager::class,
         ];
     }

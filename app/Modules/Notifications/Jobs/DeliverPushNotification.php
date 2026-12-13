@@ -57,6 +57,9 @@ class DeliverPushNotification implements ShouldQueue
         $tokens = Device::query()
             ->whereIn('user_id', FamilyMember::query()->select('user_id')->whereIn('id', $this->memberIds))
             ->whereNotNull('push_token')
+            // On a shared device only a profile still signed in gets pushes (not one whose 12 h token expired).
+            ->where(fn ($query) => $query->whereNull('shared_device_id')->orWhereHas('token', fn ($token) => $token
+                ->where(fn ($expiry) => $expiry->whereNull('expires_at')->orWhere('expires_at', '>', now()))))
             ->when($this->tokens !== null, fn ($query) => $query->whereIn('push_token', $this->tokens))
             ->distinct()
             ->pluck('push_token')

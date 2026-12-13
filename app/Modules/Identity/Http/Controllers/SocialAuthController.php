@@ -3,10 +3,12 @@
 namespace App\Modules\Identity\Http\Controllers;
 
 use App\Modules\Core\Docs\ApiErrors;
+use App\Modules\Family\Support\SharedDeviceKeys;
 use App\Modules\Identity\Actions\SignInWithSocial;
 use App\Modules\Identity\Http\Requests\SocialSignInRequest;
 use App\Modules\Identity\Http\Resources\MeResource;
 use Dedoc\Scramble\Attributes\Group;
+use Dedoc\Scramble\Attributes\HeaderParameter;
 use Illuminate\Http\JsonResponse;
 
 #[Group('Identity')]
@@ -26,11 +28,19 @@ class SocialAuthController
      * (422 `validation_failed` on `accept_terms` otherwise; the acceptance is recorded). 401 `social_token_invalid` when the token
      * can't be verified. 403 `forbidden` when the matching user is under the self sign-up age.
      *
+     * On a shared device send `X-Shared-Device-Key`: the user must be an active member of that
+     * device's family (else 403 `forbidden`, nothing is issued or created), the token is bound to
+     * the shared device like a switch and the payload has `shared_device`. An unknown or turned-off
+     * key → 401 `shared_device_invalid`.
+     *
      * @unauthenticated
      */
-    #[ApiErrors('social_token_invalid', 'social_signup_incomplete', 'forbidden')]
-    public function signIn(SocialSignInRequest $request, string $provider, SignInWithSocial $signIn): JsonResponse
+    #[ApiErrors('social_token_invalid', 'social_signup_incomplete', 'forbidden', 'shared_device_invalid')]
+    #[HeaderParameter(SharedDeviceKeys::HEADER, description: 'Optional: sign in on this shared device (its device key)', required: false, type: 'string')]
+    public function signIn(SocialSignInRequest $request, string $provider, SignInWithSocial $signIn, SharedDeviceKeys $keys): JsonResponse
     {
+        $sharedDevice = $keys->fromRequest($request);
+
         $result = $signIn->handle(
             $provider,
             (string) $request->string('token'),
@@ -41,9 +51,10 @@ class SocialAuthController
             $request->filled('nonce') ? (string) $request->string('nonce') : null,
             $request->filled('authorization_code') ? (string) $request->string('authorization_code') : null,
             $request->ip(),
+            $sharedDevice,
         );
 
-        return MeResource::withToken($result['user'], $result['token'])
+        return MeResource::withToken($result['user'], $result['token'], $sharedDevice)
             ->response()
             ->setStatusCode($result['created'] ? 201 : 200);
     }

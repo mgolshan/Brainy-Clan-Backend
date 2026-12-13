@@ -3,8 +3,11 @@
 namespace App\Modules\Identity\Actions;
 
 use App\Modules\Core\Exceptions\ApiException;
+use App\Modules\Family\Actions\SignInOnSharedDevice;
+use App\Modules\Family\Models\SharedDevice;
 use App\Modules\Identity\Lockout\LoginLockout;
 use App\Modules\Identity\Mail\SignInAttemptsNotice;
+use App\Modules\Identity\Models\Device;
 use App\Modules\Identity\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -14,6 +17,7 @@ use Illuminate\Support\Facades\Mail;
  * checked), then the credentials; a failure counts towards the locks (docs/API.md Auth →
  * "Lockout"). A failure that starts a lock answers `login_locked` right away. Unknown emails take
  * as long as wrong passwords (a dummy hash is checked) and are counted the same way.
+ * With a shared device (`X-Shared-Device-Key`) the token is bound to it (`SignInOnSharedDevice`).
  */
 class LoginWithPassword
 {
@@ -22,12 +26,13 @@ class LoginWithPassword
     public function __construct(
         private readonly IssueDeviceToken $issueToken,
         private readonly LoginLockout $lockout,
+        private readonly SignInOnSharedDevice $sharedSignIn,
     ) {}
 
     /**
      * @return array{user: User, token: string}
      */
-    public function handle(string $email, string $password, string $deviceName, string $platform, ?string $appVersion = null, ?string $ipAddress = null): array
+    public function handle(string $email, string $password, string $deviceName, string $platform, ?string $appVersion = null, ?string $ipAddress = null, ?SharedDevice $sharedDevice = null): array
     {
         $this->lockout->ensureLoginAllowed($email, $ipAddress);
 
@@ -44,7 +49,11 @@ class LoginWithPassword
 
         $this->lockout->recordLoginSuccess($email, $ipAddress);
 
-        return ['user' => $user, 'token' => $this->issueToken->handle($user, $deviceName, $platform, $appVersion)];
+        $token = $sharedDevice !== null
+            ? $this->sharedSignIn->handle($sharedDevice, $user, Device::VIA_SIGN_IN, $platform, $appVersion)['token']
+            : $this->issueToken->handle($user, $deviceName, $platform, $appVersion);
+
+        return ['user' => $user, 'token' => $token];
     }
 
     private function fail(string $email, ?string $ipAddress, ?User $user): never

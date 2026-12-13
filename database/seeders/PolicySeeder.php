@@ -123,6 +123,8 @@ class PolicySeeder extends Seeder
             ['global', null, 'family.owner_min_age', 18, 'Youngest age that may create (own) a family on any plan and sign up without an invite.'],
             ['global', null, 'classroom.owner_min_age', 18, 'Youngest age of a Classroom family owner (the teacher); checked before a web Classroom purchase.'],
             ['global', null, 'feature_flags', [], 'Feature flags sent to the app (merged global <- tier <- age band).'],
+            ['global', null, 'shared_devices.auto_lock_minutes', 5, 'Family devices: minutes without a touch (or in the background) before the app goes back to the "Who\'s playing?" picker, 1-60.'],
+            ['global', null, 'shared_devices.profile_token_hours', 12, 'Family devices: hours a profile stays signed in on a shared device before the picker shows again.'],
 
             ['tier', 'free', 'limits.max_members', 2, 'Free tier: admin + 1 member.'],
             ['tier', 'free', 'limits.max_adults', null, 'Free tier: no limit on adult members (null); the member limit applies.'],
@@ -132,6 +134,7 @@ class PolicySeeder extends Seeder
             ['tier', 'free', 'ads.enabled', true, 'Rewarded ads allowed on this tier (age band must allow too).'],
             ['tier', 'free', 'chat.retention_days', 7, 'Free tier: family chat messages are deleted after this many days.'],
             ['tier', 'free', 'chat.modes_allowed', false, 'Free tier: chat modes (announcements only, chat off) are a Classroom tool.'],
+            ['tier', 'free', 'shared_devices.max', 3, 'Free tier: family devices (shared tablets with the "Who\'s playing?" picker).'],
 
             ['tier', 'family', 'limits.max_members', 6, 'Family plan: up to 6 members (parents + kids).'],
             ['tier', 'family', 'limits.max_adults', null, 'Family plan: no limit on adult members (null); the member limit applies.'],
@@ -141,6 +144,7 @@ class PolicySeeder extends Seeder
             ['tier', 'family', 'ads.enabled', false, 'Paying families never see ads.'],
             ['tier', 'family', 'chat.retention_days', 365, 'Family plan: family chat messages are deleted after this many days.'],
             ['tier', 'family', 'chat.modes_allowed', false, 'Family plan: chat modes (announcements only, chat off) are a Classroom tool.'],
+            ['tier', 'family', 'shared_devices.max', 3, 'Family plan: family devices (shared tablets with the "Who\'s playing?" picker).'],
 
             ['tier', 'big_clan', 'limits.max_members', 12, 'Big Clan plan: up to 12 members (grandparents, cousins, homeschool groups).'],
             ['tier', 'big_clan', 'limits.max_adults', null, 'Big Clan plan: no limit on adult members (null); the member limit applies.'],
@@ -150,6 +154,7 @@ class PolicySeeder extends Seeder
             ['tier', 'big_clan', 'ads.enabled', false, 'Paying families never see ads.'],
             ['tier', 'big_clan', 'chat.retention_days', 365, 'Big Clan plan: family chat messages are deleted after this many days.'],
             ['tier', 'big_clan', 'chat.modes_allowed', false, 'Big Clan plan: chat modes (announcements only, chat off) are a Classroom tool.'],
+            ['tier', 'big_clan', 'shared_devices.max', 5, 'Big Clan plan: family devices (shared tablets with the "Who\'s playing?" picker).'],
 
             ['tier', 'classroom', 'limits.max_members', 37, 'Classroom plan: 1 teacher + 1 co-teacher + 35 students.'],
             ['tier', 'classroom', 'limits.max_adults', 2, 'Classroom plan: 2 adult seats (teacher + co-teacher); everyone else is a student.'],
@@ -160,6 +165,7 @@ class PolicySeeder extends Seeder
             ['tier', 'classroom', 'chat.retention_days', 365, 'Classroom plan: chat messages are deleted after this many days.'],
             ['tier', 'classroom', 'chat.modes_allowed', true, 'Classroom plan: the teacher can set the chat to announcements only or turn it off.'],
             ['tier', 'classroom', 'sign_in_codes.card_ttl_days', 14, 'Classroom plan: days a printed sign-in code card stays valid (one-time use).'],
+            ['tier', 'classroom', 'shared_devices.max', 40, 'Classroom plan: class devices (shared tablets with the "Who\'s playing?" picker).'],
         ];
     }
 }

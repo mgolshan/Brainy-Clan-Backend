@@ -205,6 +205,16 @@ class Family extends Model
     }
 
     /**
+     * Devices turned into a "Family device" (docs/API.md "Shared devices and profile PINs").
+     *
+     * @return HasMany<SharedDevice, $this>
+     */
+    public function sharedDevices(): HasMany
+    {
+        return $this->hasMany(SharedDevice::class);
+    }
+
+    /**
      * The most recently updated subscription row (Billing; RevenueCat or Paddle), for display and
      * eager loading; null when the family never subscribed. Rules use `Subscription::currentFor()`
      * and `subscriptions`.

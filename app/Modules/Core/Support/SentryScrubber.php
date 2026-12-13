@@ -24,6 +24,7 @@ final class SentryScrubber
         'password', 'current_password', 'password_confirmation', 'token', 'access_token', 'refresh_token', 'id_token',
         'authorization_code', 'code', 'nonce', 'push_token', 'email', 'display_name', 'nickname', 'name', 'avatar',
         'birth_year', 'birth_month', 'ip_address', 'ip', 'reward_ref', 'secret', 'api_key', '_token', 'body',
+        'pin', 'current_pin', 'unlock_pin', 'pin_confirmation', 'device_key', 'x-shared-device-key', 'pin_hash', 'key_hash',
     ];
 
     public static function beforeSend(Event $event, ?EventHint $hint = null): Event
@@ -103,7 +104,7 @@ final class SentryScrubber
     }
 
     /**
-     * Masks email addresses, bearer tokens, Sanctum tokens (`12|abc…`) and long random tokens
+     * Masks email addresses, bearer tokens, Sanctum tokens (`12|abc…`), shared device keys (`sdk_…`) and long random tokens
      * (e.g. the account deletion link) inside free text.
      */
     public static function scrubString(string $value): string
@@ -112,6 +113,7 @@ final class SentryScrubber
             '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i',
             '/Bearer\s+[A-Za-z0-9._~+\/=|\-]+/i',
             '/\b\d+\|[A-Za-z0-9]{20,}\b/',
+            '/\bsdk_[A-Za-z0-9_\-]{20,}/',
             '/[A-Za-z0-9]{40,}/',
         ];
 

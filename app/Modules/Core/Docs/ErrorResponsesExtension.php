@@ -103,8 +103,12 @@ class ErrorResponsesExtension extends OperationExtension
         $body->addProperty('message', (new StringType)->setDescription('Human readable, safe to show.'));
         $body->addProperty('code', (new StringType)->enum($codes)->setDescription('Machine-readable error code.'));
 
-        if (in_array('login_locked', $codes, true)) {
-            $body->addProperty('retry_after', (new IntegerType)->setDescription('`login_locked` only: seconds until sign-in is possible again (also the `Retry-After` header).'));
+        if (in_array('login_locked', $codes, true) || in_array('pin_locked', $codes, true)) {
+            $body->addProperty('retry_after', (new IntegerType)->setDescription('`login_locked` / `pin_locked` only: seconds until trying again is possible (also the `Retry-After` header).'));
+        }
+
+        if (in_array('pin_incorrect', $codes, true)) {
+            $body->addProperty('attempts_left', (new IntegerType)->setDescription('`pin_incorrect` only: wrong PINs left before the next lock.'));
         }
 
         if ($status === 422) {

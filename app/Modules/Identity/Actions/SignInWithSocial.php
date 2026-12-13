@@ -3,6 +3,9 @@
 namespace App\Modules\Identity\Actions;
 
 use App\Modules\Core\Exceptions\ApiException;
+use App\Modules\Family\Actions\SignInOnSharedDevice;
+use App\Modules\Family\Models\SharedDevice;
+use App\Modules\Identity\Models\Device;
 use App\Modules\Identity\Models\SocialAccount;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Social\AppleIdTokenVerifier;
@@ -20,6 +23,7 @@ use Illuminate\Support\Str;
  *    `accept_terms` required and recorded as terms + privacy consents);
  *    its email is the provider-verified one, or null when the provider shares none.
  * Returns a device-bound Sanctum token like `/auth/login`. Only from the self sign-up age (18: adults).
+ * With a shared device (`X-Shared-Device-Key`) the token is bound to it (`SignInOnSharedDevice`).
  */
 class SignInWithSocial
 {
@@ -30,17 +34,18 @@ class SignInWithSocial
         private readonly IssueDeviceToken $issueToken,
         private readonly StoreAppleRefreshToken $storeAppleToken,
         private readonly AcceptLegalTerms $acceptLegalTerms,
+        private readonly SignInOnSharedDevice $sharedSignIn,
     ) {}
 
     /**
      * @param  array{birth_year?: int|null, birth_month?: int|null, display_name?: string|null, locale?: string|null, accept_terms?: bool}  $profile
      * @return array{user: User, token: string, created: bool}
      */
-    public function handle(string $provider, string $token, array $profile, string $deviceName, string $platform, ?string $appVersion = null, ?string $nonce = null, ?string $authorizationCode = null, ?string $ipAddress = null): array
+    public function handle(string $provider, string $token, array $profile, string $deviceName, string $platform, ?string $appVersion = null, ?string $nonce = null, ?string $authorizationCode = null, ?string $ipAddress = null, ?SharedDevice $sharedDevice = null): array
     {
         $identity = $this->verifiers->for($provider)->verify($token, $nonce);
 
-        $result = DB::transaction(function () use ($identity, $profile, $deviceName, $platform, $appVersion, $ipAddress): array {
+        $result = DB::transaction(function () use ($identity, $profile, $deviceName, $platform, $appVersion, $ipAddress, $sharedDevice): array {
             $created = false;
             $account = SocialAccount::query()
                 ->with('user')
@@ -63,9 +68,14 @@ class SignInWithSocial
                 $created = true;
             }
 
+            // On a shared device the user must be a member of its family (403, rolled back: nothing is created or linked).
+            $issuedToken = $sharedDevice !== null
+                ? $this->sharedSignIn->handle($sharedDevice, $user, Device::VIA_SIGN_IN, $platform, $appVersion)['token']
+                : $this->issueToken->handle($user, $deviceName, $platform, $appVersion);
+
             return [
                 'user' => $user,
-                'token' => $this->issueToken->handle($user, $deviceName, $platform, $appVersion),
+                'token' => $issuedToken,
                 'created' => $created,
             ];
         });

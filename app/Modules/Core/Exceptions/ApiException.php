@@ -256,6 +256,71 @@ class ApiException extends RuntimeException
     }
 
     /**
+     * A wrong profile PIN (docs/API.md "Shared devices and profile PINs"); `attempts_left` until
+     * the next lock. `$field` is the request field that held the PIN.
+     */
+    public static function pinIncorrect(int $attemptsLeft, string $field = 'pin'): self
+    {
+        $message = 'That PIN is not right. Please try again.';
+
+        return new self('pin_incorrect', $message, 422, [$field => [$message]], ['attempts_left' => max(0, $attemptsLeft)]);
+    }
+
+    /**
+     * Too many wrong PINs for that member or that shared device; the PIN was not checked.
+     */
+    public static function pinLocked(int $retryAfter): self
+    {
+        $retryAfter = max(1, $retryAfter);
+
+        return new self(
+            'pin_locked',
+            'Too many wrong PINs. Please wait a little and try again.',
+            429,
+            extra: ['retry_after' => $retryAfter],
+            headers: ['Retry-After' => (string) $retryAfter],
+        );
+    }
+
+    public static function pinSetupRequired(string $message = 'This profile needs a PIN first.'): self
+    {
+        return new self('pin_setup_required', $message, 409);
+    }
+
+    public static function pinSetupUnavailable(): self
+    {
+        return new self('pin_setup_unavailable', 'This profile can\'t be set up with a teacher\'s PIN.', 409);
+    }
+
+    public static function pinManagedByAdmin(): self
+    {
+        return new self('pin_managed_by_admin', 'A family admin manages this PIN.', 403);
+    }
+
+    public static function pinManagedByMember(): self
+    {
+        return new self('pin_managed_by_member', 'Students set their own PIN. You can clear a forgotten PIN.', 403);
+    }
+
+    /**
+     * Unknown or turned-off shared device key: the app forgets the key.
+     */
+    public static function sharedDeviceInvalid(): self
+    {
+        return new self('shared_device_invalid', 'This family device was turned off. Please sign in again.', 401);
+    }
+
+    public static function sharedDeviceLimitReached(): self
+    {
+        return new self('shared_device_limit_reached', 'Your plan does not allow more family devices.', 403);
+    }
+
+    public static function alreadySharedDevice(): self
+    {
+        return new self('already_shared_device', 'This device is already a family device.', 409);
+    }
+
+    /**
      * A 422 with field errors, for domain validation that happens inside an Action.
      */
     public static function validation(string $field, string $message): self

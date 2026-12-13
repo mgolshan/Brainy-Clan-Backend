@@ -17,7 +17,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 class DeviceResource extends JsonResource
 {
     /**
-     * @return array{id: int, name: string, platform: string, app_version: string|null, last_seen_at: string|null, is_current: bool}
+     * @return array{id: int, name: string, platform: string, app_version: string|null, last_seen_at: string|null, is_current: bool, shared_device_id: int|null}
      */
     public function toArray(Request $request): array
     {
@@ -33,6 +33,8 @@ class DeviceResource extends JsonResource
             'app_version' => $device->app_version,
             'last_seen_at' => Iso::format($device->last_seen_at),
             'is_current' => $currentTokenId !== null && $device->personal_access_token_id === $currentTokenId,
+            // The shared device ("Family device") this profile token is bound to; null on a personal device.
+            'shared_device_id' => $device->shared_device_id,
         ];
     }
 }

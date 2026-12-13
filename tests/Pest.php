@@ -3,11 +3,13 @@
 use App\Modules\Content\Models\Category;
 use App\Modules\Family\Models\Family;
 use App\Modules\Family\Models\FamilyMember;
+use App\Modules\Family\Models\SharedDevice;
 use App\Modules\Identity\Models\User;
 use App\Modules\Scoring\Actions\AppendPoints;
 use App\Modules\Scoring\Models\PointEntry;
 use App\Modules\Scoring\Models\Streak;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -58,6 +60,30 @@ function actingAsMember(FamilyMember $member): User
     Sanctum::actingAs($user);
 
     return $user;
+}
+
+/**
+ * Give the member a profile PIN, hashed like the API does (docs/API.md "Shared devices and profile PINs").
+ */
+function setProfilePin(FamilyMember $member, string $pin = '2580', string $managedBy = FamilyMember::PIN_MANAGED_BY_SELF): FamilyMember
+{
+    $member->forceFill(['pin_hash' => Hash::make($pin), 'pin_managed_by' => $managedBy, 'pin_updated_at' => now()])->save();
+
+    return $member;
+}
+
+/**
+ * A shared device of the family and its plain device key.
+ *
+ * @param  array<string, mixed>  $attributes
+ * @return array{0: SharedDevice, 1: string}
+ */
+function sharedDeviceFor(Family $family, array $attributes = []): array
+{
+    $key = SharedDevice::generateKey();
+    $device = SharedDevice::factory()->withKey($key)->create(['family_id' => $family->id, 'name' => 'Living room tablet', 'platform' => 'android', ...$attributes]);
+
+    return [$device, $key];
 }
 
 /**

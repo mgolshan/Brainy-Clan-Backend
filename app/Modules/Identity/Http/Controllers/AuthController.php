@@ -3,6 +3,7 @@
 namespace App\Modules\Identity\Http\Controllers;
 
 use App\Modules\Core\Docs\ApiErrors;
+use App\Modules\Family\Support\SharedDeviceKeys;
 use App\Modules\Identity\Actions\LoginWithPassword;
 use App\Modules\Identity\Actions\RegisterAdult;
 use App\Modules\Identity\Actions\RequestPasswordReset;
@@ -13,6 +14,7 @@ use App\Modules\Identity\Http\Requests\RegisterRequest;
 use App\Modules\Identity\Http\Resources\MeResource;
 use App\Modules\Identity\Models\User;
 use Dedoc\Scramble\Attributes\Group;
+use Dedoc\Scramble\Attributes\HeaderParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -44,10 +46,18 @@ class AuthController
      * Sign-in lockout: 429 `login_locked` (body `retry_after` seconds + `Retry-After` header) after
      * repeated failures per email + IP (5 → 5 min, 1 h, then 24 h), per email (20 within 1 h →
      * 15 min) or per IP (30 within 1 h → 1 h); the same answer whether or not the email exists.
+     *
+     * On a shared device send `X-Shared-Device-Key`: the user must be an active member of that
+     * device's family (else 403 `forbidden`, nothing issued), the token is bound to the shared
+     * device like a switch (other tokens on it revoked, 12 h expiry) and the payload has
+     * `shared_device`. An unknown or turned-off key → 401 `shared_device_invalid`.
      */
-    #[ApiErrors('invalid_credentials', 'login_locked')]
-    public function login(LoginRequest $request, LoginWithPassword $login): MeResource
+    #[ApiErrors('invalid_credentials', 'login_locked', 'shared_device_invalid', 'forbidden')]
+    #[HeaderParameter(SharedDeviceKeys::HEADER, description: 'Optional: sign in on this shared device (its device key)', required: false, type: 'string')]
+    public function login(LoginRequest $request, LoginWithPassword $login, SharedDeviceKeys $keys): MeResource
     {
+        $sharedDevice = $keys->fromRequest($request);
+
         $result = $login->handle(
             (string) $request->string('email'),
             (string) $request->string('password'),
@@ -55,9 +65,10 @@ class AuthController
             (string) $request->string('platform'),
             $request->appVersion(),
             $request->ip(),
+            $sharedDevice,
         );
 
-        return MeResource::withToken($result['user'], $result['token']);
+        return MeResource::withToken($result['user'], $result['token'], $sharedDevice);
     }
 
     /**
@@ -83,7 +94,8 @@ class AuthController
     /**
      * Sign out this device.
      *
-     * Revokes the current token and its device row.
+     * Revokes the current token and its device row. On a shared device only this profile token is
+     * revoked: the picker shows again and the device key keeps working.
      */
     public function logout(Request $request, RevokeCurrentDevice $revoke): Response
     {

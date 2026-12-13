@@ -49,6 +49,15 @@ final class ErrorCodes
         'app_update_required' => ['status' => 426, 'meaning' => 'App older than `min_app_version`'],
         'rate_limited' => ['status' => 429, 'meaning' => 'Too many requests'],
         'login_locked' => ['status' => 429, 'meaning' => 'Too many failed sign-in attempts; body has `retry_after` (seconds), also sent as the `Retry-After` header'],
+        'pin_incorrect' => ['status' => 422, 'meaning' => 'Wrong profile PIN; body has `attempts_left` (see "Shared devices and profile PINs")'],
+        'pin_locked' => ['status' => 429, 'meaning' => 'Too many wrong PINs for that member (or that shared device); body has `retry_after` (seconds), also sent as the `Retry-After` header'],
+        'pin_setup_required' => ['status' => 409, 'meaning' => 'That member needs a PIN first (shared device switch, or turning a device into a shared device)'],
+        'pin_setup_unavailable' => ['status' => 409, 'meaning' => 'That profile can\'t be set up with a teacher\'s PIN'],
+        'pin_managed_by_admin' => ['status' => 403, 'meaning' => 'A family admin manages this child\'s or teen\'s PIN'],
+        'pin_managed_by_member' => ['status' => 403, 'meaning' => 'Classroom students set their own PIN; a teacher can only clear it'],
+        'shared_device_invalid' => ['status' => 401, 'meaning' => 'Unknown or turned-off shared device key'],
+        'shared_device_limit_reached' => ['status' => 403, 'meaning' => 'Tier limit on shared devices reached (`shared_devices.max`)'],
+        'already_shared_device' => ['status' => 409, 'meaning' => 'This device is already a shared device'],
     ];
 
     public static function status(string $code): int

@@ -45,6 +45,9 @@ class PolicyResolver
         'chat.modes_allowed' => false,
         'family.owner_min_age' => 18,
         'classroom.owner_min_age' => 18,
+        'shared_devices.auto_lock_minutes' => 5,
+        'shared_devices.profile_token_hours' => 12,
+        'shared_devices.max' => 3,
         'feature_flags' => [],
     ];
 
@@ -129,6 +132,7 @@ class PolicyResolver
             ],
             'accessibility_defaults' => $this->accessibilityDefaults($band),
             'chat' => ['retention_days' => $this->chatRetentionDays($tier), 'modes_allowed' => $this->chatModesAllowed($tier)],
+            'shared_devices' => ['auto_lock_minutes' => $this->sharedDeviceAutoLockMinutes(), 'max' => $this->maxSharedDevicesFor($tier)],
             'feature_flags' => (object) $this->featureFlags($tier, $band?->code),
         ];
     }
@@ -402,6 +406,48 @@ class PolicyResolver
         }
 
         return $family->chat_mode;
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Shared devices and profile PINs (docs/API.md "Shared devices and profile PINs")
+    // ---------------------------------------------------------------------------------
+
+    /**
+     * Minutes without a touch before the app goes back to the picker (global setting
+     * `shared_devices.auto_lock_minutes`, seeded 5), kept within 1–60.
+     */
+    public function sharedDeviceAutoLockMinutes(): int
+    {
+        return min(60, max(1, (int) $this->setting('shared_devices.auto_lock_minutes')));
+    }
+
+    /**
+     * Hours a profile token on a shared device lives (global setting
+     * `shared_devices.profile_token_hours`, seeded 12). At least 1.
+     */
+    public function sharedDeviceProfileTokenHours(): int
+    {
+        return max(1, (int) $this->setting('shared_devices.profile_token_hours'));
+    }
+
+    /**
+     * Shared devices a family of this tier may have (tier setting `shared_devices.max`; seeded:
+     * free 3, family 3, big_clan 5, classroom 40).
+     */
+    public function maxSharedDevicesFor(string $tier): int
+    {
+        return max(0, (int) $this->setting('shared_devices.max', $tier));
+    }
+
+    /**
+     * Whether a member of this band in a family of this tier needs a PIN on a shared device and
+     * sets it themself (`PUT /me/pin`): adults (adult and senior bands) on every plan, and every
+     * Classroom member. Family-plan children and teens have an open profile unless an admin sets
+     * a PIN for them.
+     */
+    public function profilePinSelfManaged(?AgeBand $band, string $tier): bool
+    {
+        return $this->isAdultBand($band) || $tier === Family::TIER_CLASSROOM;
     }
 
     public function inviteTtlDays(): int

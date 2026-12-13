@@ -24,6 +24,10 @@ const PUBLIC_API_ROUTES = [
     'POST api/v1/webhooks/paddle',
     'GET api/v1/pricing',
     'GET api/v1/webhooks/admob-ssv',
+    // Shared device calls: authenticated by the X-Shared-Device-Key header (`shared-device` middleware).
+    'GET api/v1/shared-device',
+    'POST api/v1/shared-device/switch',
+    'POST api/v1/shared-device/setup-pin',
 ];
 
 /**

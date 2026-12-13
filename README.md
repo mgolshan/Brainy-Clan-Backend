@@ -360,6 +360,7 @@ keep, run `php artisan migrate` for new migrations and re-run single seeders, wh
 | Sam (child, 9) | `Authorization: Bearer demo-sam-child-token` |
 | Alex (teen, 14) | `Authorization: Bearer demo-alex-teen-token` |
 | Join as a new child / teen | `POST /api/v1/auth/join` with code `CUBS2222` / `TEEN2828` (re-run `php artisan db:seed --class=DemoFamilySeeder` to reset) |
+| Shared device (family device) | As Mom `PUT /api/v1/me/pin` then `POST /api/v1/family/shared-devices` `{name, current_pin}` → `device_key`; then `GET /api/v1/shared-device` with header `X-Shared-Device-Key` (docs/API.md "Shared devices and profile PINs"). PINs are not reset by the seeders. |
 
 ```sh
 curl http://localhost:8080/api/v1/health

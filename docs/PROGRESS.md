@@ -32,6 +32,7 @@ Milestones are defined in `docs/PLAN.md`.
 | B12 Plans — step 3a adult seats (2026-11-20) | Done | Policy `limits.max_adults` (tier setting, classroom 2, others null), 403 `adult_limit_reached` on adult invites (active adults + pending adult invites, two count queries), admins must be adults on every tier (422 on `role`, on change only), help center lines. Next: rest of step 3 (consent, roster, code cards, summary, new year) |
 | B12 Plans — step 3 Classroom tools (2026-11-21) | Done | Consent statement (`POST /family/classroom/consent`, `GET /legal` `classroom_consent`, `/legal/classroom` en+fr draft, consent type `classroom`), Family `classroom` setup state, `classroom` middleware (403 `plan_required` / 409 `classroom_consent_required` before validation), roster bulk add, 14-day code cards (tier setting `sign_in_codes.card_ttl_days`, 10/h per family), class summary JSON + CSV (constant queries), archive & new year (`season_started_at`: leaderboard + goal progress count from the season, ledger untouched), admin Classroom section, help center section, landing card. Next: step 4 (FTUE) |
 | B12 Plans — step 4 FTUE / onboarding (2026-11-21) | Done | `GET /me/onboarding`, `POST /me/onboarding/{step}`, `POST /me/onboarding/dismiss` (auth, no family needed) per the app's FTUE-CONTRACT.md: per-user progress (`onboarding_progress`), 24 step keys (14 manual, 10 derived from real data, stored once true), 422 on unknown/derived keys, server-picked `flow` + `required_steps` / `optional_steps` (additive), constant queries (≤ 1 derive query), export + erasure, help center article. B12 done on the backend |
+| B13 Shared devices and profile PINs (2026-12-12) | Done (backend) | Profile PINs (4–8 digits, hashed, `managed_by`), per-member lockout 5/15/60 min + 30/h per device, `PUT /me/pin` (fresh-token rule), admin set/clear, shared devices CRUD (adult admin, tier limit, key shown once, SHA-256 stored), picker / switch / teacher-PIN setup with `X-Shared-Device-Key`, key on `/auth/login|social|code`, one member per device, 12 h profile tokens, Member `pin`, AuthPayload + `/me` `shared_device`, Policy `shared_devices`, admin "Family devices" list + Turn off, export, scrubber |
 | FTUE warm-up game (2026-12-12) | Done | `POST /play/sessions { mode: "warmup" }`: `play.warmup_items` (2) easy multiple-choice items in a server-picked category, completed after the last answer, counts normally, completes `first_game`; 409 `warmup_unavailable` once the first game is done; session `mode` |
 
 ## Next up
@@ -393,6 +394,37 @@ curl http://localhost:8080/api/v1/health
 - Production image: see `docs/DEPLOY.md` "Local test of the production image"; backups: DEPLOY.md section 9.
 
 ## Log
+
+### 2026-12-12 Shared devices and profile PINs (B13, Moe: "a family of 6 needs 6 devices")
+- **Contract:** API.md "Shared devices and profile PINs (contract 2026-12-12)" (coordinator), now with "Built
+  (2026-12-12) — clarifications" (check order, field errors on `pin_incorrect`, device lock blocks every switch,
+  lock level kept until a right PIN / admin reset, creator's token gets the 12 h expiry, removal revokes shared
+  device tokens, export shape). Changelog line → backend built. PLAN.md milestone B13.
+- **Code:** migrations `2026_12_12_300000_add_profile_pins_to_family_members` (hash, `managed_by`, updated at,
+  failed count, lock level, locked until), `2026_12_12_300100_create_shared_devices_table` (+ `devices.shared_device_id`,
+  `devices.signed_in_via`), `2026_12_12_300200_add_shared_device_settings` (global `auto_lock_minutes` 5,
+  `profile_token_hours` 12; tier `shared_devices.max` 3/3/5/40); `PolicySeeder`; `PolicyResolver` (Policy
+  `shared_devices`, `profilePinSelfManaged()`). `SharedDevice` model + factory; `ProfilePinRule`, `ProfilePins`,
+  `SharedDeviceKeys` (SHA-256 lookup + `hash_equals`), `shared-device` middleware, throttle `shared-device`
+  (30/min per key and per IP). Actions: `VerifyProfilePin` (row-locked per-member lockout, cache per-device
+  30/h → 15 min, PIN not checked while locked), `SetOwnPin` (fresh = real sign-in < 10 min), `SetMemberPin`,
+  `ClearMemberPin`, `CreateSharedDevice`, `ListSharedDevices`, `RenameSharedDevice`, `TurnOffSharedDevice`,
+  `BuildSharedDevicePicker`, `SwitchSharedDeviceProfile`, `SetUpPinOnSharedDevice`, `SignInOnSharedDevice`
+  (one member per device, 12 h tokens), `RevokeSharedDeviceTokens`, `CurrentSharedDeviceMembers`. Header on
+  `LoginWithPassword` / `SignInWithSocial` / `SignInWithCode`; Member `pin`, Device `shared_device_id`,
+  AuthPayload / `/me` `shared_device`; `DeleteFamily`, `RemoveMember`, `ExportUserData`, push (no pushes to an
+  expired shared-device profile). 9 `ApiException` factories + `ErrorCodes`, docs extension (`attempts_left`,
+  `retry_after`). Sentry scrubber + `dontFlash`: `pin`, `current_pin`, `unlock_pin`, `pin_confirmation`,
+  `device_key`, the header, `sdk_…` in text. Filament: family page "Family devices" (read-only, Turn off for
+  admin staff).
+- **Tests (117 new):** `ProfilePinRuleTest` (unit, 36), `ProfilePinsTest` (35: who sets PINs per band/plan,
+  validation, fresh-token rule with time travel, admin set/clear, visibility, lockout 5/15/60 and resets),
+  `SharedDevicesTest` (42: create/limits/errors, list/rename/turn off, invalid keys, throttle, picker values and
+  order, switch + unlock rules, 12 h expiry, device lock 30/h, setup-pin, login/code/social with the key,
+  logout, devices list, removal, family deletion, export, scrubber, constant queries for the picker and list),
+  `SharedDevicesAdminTest` (4, incl. constant queries). Route security allowlist gains the 3 device-key routes.
+- **Checks:** Pint and PHPStan clean; `scramble:export` OK (3 old warnings); dev DB migrated; full suite
+  `--parallel`: **1577 passed, 1 skipped** (1134 s).
 
 ### 2026-12-12 FTUE warm-up game (Moe: "the first game takes too long")
 - **Contract:** API.md "Warm-up game (FTUE, 2026-12-12)" (written first for the app agent), error table and

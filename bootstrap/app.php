@@ -6,6 +6,7 @@ use App\Modules\Core\Http\Middleware\RouteByHost;
 use App\Modules\Core\Http\Middleware\TouchDevice;
 use App\Modules\Core\Support\ApiErrorRenderer;
 use App\Modules\Family\Http\Middleware\EnsureClassroom;
+use App\Modules\Family\Http\Middleware\RequireSharedDevice;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -41,12 +42,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'family' => EnsureHasFamily::class,
             'classroom' => EnsureClassroom::class,
+            'shared-device' => RequireSharedDevice::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Error monitoring (B9); a no-op while SENTRY_LARAVEL_DSN is empty. Events are scrubbed
         // by App\Modules\Core\Support\SentryScrubber (config/sentry.php).
         Integration::handles($exceptions);
+
+        // Never flash secrets back into a session after a validation error (profile PINs, device keys).
+        $exceptions->dontFlash(['current_password', 'password', 'password_confirmation', 'pin', 'pin_confirmation', 'current_pin', 'unlock_pin', 'device_key']);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

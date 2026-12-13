@@ -378,7 +378,7 @@
     .ways .tag { display: table; margin-bottom: 8px; }
 
     /* Why + safety */
-    .why { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); padding: 0; margin: 0; list-style: none; }
+    .why { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); padding: 0; margin: 0; list-style: none; }
     .why li { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 18px; }
     .why img { width: 56px; height: 56px; display: block; margin-bottom: 8px; }
     .why p { color: var(--muted); margin: 0; }
@@ -701,6 +701,13 @@
                     <p>{{ $fr
                         ? 'Chaque membre choisit sa langue. Les questions et les cartes sont vérifiées par une personne avant d’être publiées.'
                         : 'Each member picks their language. Questions and cards are checked by a person before they are published.' }}</p>
+                </li>
+                <li>
+                    <img src="/images/site/clan/koala.svg" alt="" width="56" height="56" loading="lazy">
+                    <h3>{{ $fr ? 'Une tablette suffit' : 'One tablet is enough' }}</h3>
+                    <p>{{ $fr
+                        ? 'Pas besoin d’un appareil par personne : sur un appareil familial, chacun touche son image et tape son code PIN. Ses points, ses objectifs et son chat restent à lui.'
+                        : 'No need for a device each: on a family device, everyone taps their picture and types their PIN. Their points, goals and chat stay their own.' }}</p>
                 </li>
             </ul>
         </div>

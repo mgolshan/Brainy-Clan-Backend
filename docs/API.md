@@ -69,6 +69,15 @@ and add a line to the changelog at the bottom.
 | `app_update_required` | 426 | App older than `min_app_version` |
 | `rate_limited` | 429 | Too many requests (rate limit) |
 | `login_locked` | 429 | Too many failed sign-in attempts; body has `retry_after` (seconds) |
+| `pin_incorrect` | 422 | Wrong profile PIN; body has `attempts_left` (see "Shared devices and profile PINs") |
+| `pin_locked` | 429 | Too many wrong PINs for that member (or that shared device); body has `retry_after` |
+| `pin_setup_required` | 409 | That member needs a PIN first (shared device switch, or turning a device into a shared device) |
+| `pin_setup_unavailable` | 409 | That profile can't be set up with a teacher's PIN |
+| `pin_managed_by_admin` | 403 | A family admin manages this child's or teen's PIN |
+| `pin_managed_by_member` | 403 | Classroom students set their own PIN; a teacher can only clear it |
+| `shared_device_invalid` | 401 | Unknown or turned-off shared device key |
+| `shared_device_limit_reached` | 403 | Tier limit on shared devices reached (`shared_devices.max`) |
+| `already_shared_device` | 409 | This device is already a shared device |
 | `not_found` | 404 | |
 
 ## Shared objects
@@ -1265,6 +1274,190 @@ never repeats it.
 - `class_details` uses the same consent rule as the Classroom tools gate (an active admin, current
   version), so a co-teacher's checklist shows it done once the teacher consented.
 
+### Shared devices and profile PINs (contract 2026-12-12)
+
+One tablet for the whole family (or class): a **shared device** shows a "Who's playing?" picker and
+signs in as the chosen member. Every plan (free, family, big_clan, classroom). Each switch gives the
+device a normal Sanctum token for that member only, so points, streaks, goals, chat, worlds and
+onboarding stay separate, exactly as on a personal device. The app calls it "Family device"
+("Appareil familial"); in a Classroom "Class device" ("Appareil de classe").
+
+#### Profile PINs
+- A **PIN** is 4–8 digits (`^[0-9]{4,8}$`). Not all the same digit (`0000`, `777777`) and not a
+  straight run up or down (`1234`, `987654`, `0123`): 422 `validation_failed` on `pin`. Stored
+  hashed (never returned). The app never calls it a "password".
+- Who needs one, and who manages it:
+
+  | Member | Plan | PIN | Who sets / changes it | A parent's PIN unlocks it |
+  | --- | --- | --- | --- | --- |
+  | Adult or senior band | any | always required on a shared device | the member themself (`PUT /me/pin`) | no |
+  | Child or teen | free / family / big_clan | optional (none = open profile) | a family admin (`PUT /family/members/{id}/pin`) | yes, when an admin set it |
+  | Child or teen | classroom | always required on a shared device | the student themself (`PUT /me/pin`) | **no** |
+
+  - "Adult" = band `adult` or `senior` (the bands with `purchases_allowed`, as for adult seats).
+  - `managed_by` is stored with the PIN: `self` or `admin`. A PIN the member set themself is never
+    unlocked by anyone else's PIN, also if a Classroom later becomes another plan.
+  - Any admin can **clear** another member's PIN (`DELETE /family/members/{id}/pin`), e.g. a
+    forgotten PIN. A cleared adult or Classroom student sets a new one the next time (see "Set up").
+- **PIN lockout**, per PIN owner (the member whose PIN was typed), on every check (switch, setup,
+  `current_pin`): 5 wrong in a row → locked 5 min; the next 5 wrong → 15 min; after that every 5
+  wrong → 60 min. A right PIN resets the count; an admin clearing or setting the PIN also resets it.
+  Plus per shared device: 30 wrong PINs within 1 h → that device's switching is locked 15 min.
+  - Wrong PIN → **422** `{ "code": "pin_incorrect", "attempts_left": 3 }` (`attempts_left` until the
+    next lock). The wrong PIN that starts a lock, and every check while locked (the PIN is not
+    checked), → **429** `{ "code": "pin_locked", "retry_after": 300 }` + `Retry-After`.
+- Member object gains (only for the member themself and for admins, like `email`):
+  `"pin": { "set": true, "managed_by": "admin", "locked_until": null, "can_change_own": false }`
+  (`managed_by` null when not set; `can_change_own`: adult band, or the family is a Classroom).
+
+**Endpoints:**
+- `PUT /me/pin` (auth, needs family) — set or change my PIN. Body: `pin`, `pin_confirmation`,
+  `current_pin?`. 403 `pin_managed_by_admin` when `can_change_own` is false (a child or teen on a
+  family plan). `current_pin` is required when I already have a PIN, **unless** this token is
+  *fresh*: issued by a real sign-in (`/auth/login`, `/auth/social/*`, `/auth/code`, `/auth/join`,
+  `/auth/register`) less than 10 min ago — not by a switch. That is the "Forgot PIN?" path: sign in
+  again, then set a new PIN. Wrong `current_pin` → `pin_incorrect` / `pin_locked`. Sets
+  `managed_by: self`. → `{ data: Member }`.
+- `PUT /family/members/{member}/pin` (admin) — Body: `pin`, `pin_confirmation`. Only for a child or
+  teen, never yourself, and not in a Classroom: Classroom → 403 `pin_managed_by_member`; an adult
+  or yourself → 403 `forbidden`. Sets `managed_by: admin`, clears the lockout. → `{ data: Member }`.
+- `DELETE /family/members/{member}/pin` (admin, not yourself, any plan, any member) — clears the
+  PIN and its lockout. → `{ data: Member }`.
+
+#### Shared devices
+SharedDevice:
+```json
+{ "id": 2, "name": "Living room tablet", "platform": "android", "created_at": "...",
+  "created_by_member_id": 1, "last_switch_at": "..." , "current_member_id": 7 }
+```
+`current_member_id`: the member signed in on it right now, or `null` (picker showing).
+
+- `POST /family/shared-devices` (auth; an **adult admin**, else 403 `forbidden`) — turn this
+  device into a shared device. Body: `name` (1–40), `current_pin`. The caller must have a PIN
+  (409 `pin_setup_required` — the app has them create one first with `PUT /me/pin`) and confirm
+  it (`pin_incorrect` / `pin_locked`). 403 `shared_device_limit_reached` at the tier setting
+  `shared_devices.max` (free 3, family 3, big_clan 5, classroom 40). 409 `already_shared_device`
+  when this token is already on a shared device. The caller's current token stays signed in and is
+  now bound to the new shared device (the caller is its current member). → **201**
+  `{ data: { "shared_device": SharedDevice, "device_key": "sdk_…" } }`. The **device key** (64
+  random URL-safe chars after `sdk_`) is shown once; the server keeps only its SHA-256. The app
+  keeps it in secure storage (web: local storage).
+- `GET /family/shared-devices` (admin) → `{ data: SharedDevice[] }` (oldest first).
+- `PATCH /family/shared-devices/{id}` (admin) — Body `name`. → `{ data: SharedDevice }`.
+- `DELETE /family/shared-devices/{id}` (admin) — turn it off: the key stops working and every
+  token bound to it is revoked (its members are signed out there). → 204. The device itself does
+  this from "Turn off family device" (an admin signed in on it): the admin's token there is
+  revoked too, the app forgets the key and goes to the welcome screen.
+
+**Calls made with the device key** (header `X-Shared-Device-Key: sdk_…`, no bearer token;
+throttled 30/min per key and per IP). An unknown or turned-off key → **401** `shared_device_invalid`
+(the app forgets the key and goes back to the welcome screen).
+- `GET /shared-device` → the picker:
+```json
+{ "data": {
+  "shared_device": { SharedDevice },
+  "family": { "id": 1, "name": "The Golshans", "tier": "family" },
+  "auto_lock_minutes": 5,
+  "profiles": [
+    { "member_id": 1, "nickname": "Mom", "avatar": "owl-mom", "role": "admin", "age_band": "adult",
+      "is_child": false, "theme": "modern", "lock": "pin", "setup_with": [],
+      "admin_pin_unlocks": false, "locked_until": null },
+    { "member_id": 7, "nickname": "Sam", "avatar": "fox", "role": "member", "age_band": "child",
+      "is_child": true, "theme": "jungle", "lock": "open", "setup_with": [],
+      "admin_pin_unlocks": false, "locked_until": null }
+  ] } }
+```
+  - Active members only, admins first, then by `joined_at`. `theme`: the member's unlocked
+    `accessibility.theme`, else `default_ui_theme` (the app tints the tile with it).
+  - `lock`: `open` (no PIN; family-plan child or teen), `pin` (type a PIN), `setup` (needs a PIN
+    first). `setup_with` (only for `setup`): `["sign_in"]` for an adult (sign in for real on this
+    device: email, Google/Apple/Facebook or a sign-in code, then create the PIN);
+    `["sign_in_code", "admin_pin"]` for a Classroom student (their code card through `/auth/code`,
+    or a teacher's PIN through `POST /shared-device/setup-pin`, then the student creates the PIN).
+  - `admin_pin_unlocks`: true for a family-plan child or teen whose PIN an admin set.
+  - A fixed number of queries (no per-member queries).
+- `POST /shared-device/switch` — Body: `member_id`, `pin?`, `unlock_member_id?`.
+  - `open` profile: no PIN. `pin` profile: `pin` is that member's PIN, or, when
+    `admin_pin_unlocks`, `unlock_member_id` (an active adult admin with a PIN) + that admin's PIN.
+    `unlock_member_id` for anyone else → 422 on `unlock_member_id`. `setup` profile → 409
+    `pin_setup_required`. Not an active member of this device's family → 404.
+  - Success: every other token bound to this shared device is revoked (one member at a time),
+    a new token is issued for the member (a `devices` row named like the shared device, bound to
+    it), `last_switch_at` set. Profile tokens on shared devices **expire after**
+    `shared_devices.profile_token_hours` (12): then 401, and the app shows the picker.
+  - → `AuthPayload` (plus `shared_device`).
+- `POST /shared-device/setup-pin` — Classroom student with no PIN, set up with a teacher's PIN.
+  Body: `member_id`, `unlock_member_id` (an active adult admin), `unlock_pin` (that admin's PIN),
+  `pin`, `pin_confirmation` (the student's new PIN). Only for a profile whose `setup_with` has
+  `admin_pin` (else 409 `pin_setup_unavailable`). Sets the student's PIN (`managed_by: self`) and
+  signs them in like a switch. → `AuthPayload` (plus `shared_device`).
+
+**Real sign-in on a shared device:** `/auth/login`, `/auth/social/{provider}` and `/auth/code`
+accept the same `X-Shared-Device-Key` header. With a valid key the signed-in user must be an
+active member of that device's family (else 403 `forbidden`, nothing is issued); the token is bound
+to the shared device like a switch (other tokens on it revoked, 12 h expiry) and the payload has
+`shared_device`. An invalid key → 401 `shared_device_invalid`. The token is fresh, so `PUT /me/pin`
+works without `current_pin` for 10 minutes. The app then asks for a PIN when the member needs one
+and has none.
+
+**AuthPayload and `GET /me`** gain `"shared_device": SharedDevice | null` (null on a personal device).
+**Policy** gains `"shared_devices": { "auto_lock_minutes": 5, "max": 3 }` (global setting
+`shared_devices.auto_lock_minutes`, 1–60; tier setting `shared_devices.max`).
+
+**Signing out on a shared device:** `POST /auth/logout` with a profile token revokes only that
+token (the picker shows again); the device key keeps working. The app calls it when the member
+taps "Switch player", and after `auto_lock_minutes` without a touch or in the background.
+
+**Devices list** (`GET /family/members/{member}/devices`) items gain `shared_device_id`
+(`int | null`); signing such a device out revokes only that member's token there.
+
+**Push:** only the member currently signed in on a shared device gets pushes there (the old
+profile's device row goes with its token; the app registers the push token again after a switch).
+Chat pushes never contain text already.
+
+**Deletion and export:** shared devices are deleted with the family; removing a member revokes
+their tokens (as today). `/me/export` member data gains `pin_set` (bool) and, for admins,
+`shared_devices` (name, platform, created_at) of the family they created.
+
+**New error codes:** `pin_incorrect` 422 (`attempts_left`), `pin_locked` 429 (`retry_after`),
+`pin_setup_required` 409, `pin_setup_unavailable` 409, `pin_managed_by_admin` 403,
+`pin_managed_by_member` 403, `shared_device_invalid` 401, `shared_device_limit_reached` 403,
+`already_shared_device` 409.
+
+**Built (2026-12-12) — clarifications** (backend; the shape above is unchanged):
+- `pin_incorrect` also has `errors` on the field that held the PIN (`pin`, `current_pin` or `unlock_pin`),
+  like any 422. A missing PIN where one is needed (`pin` for a `pin` profile, `current_pin` on
+  `PUT /me/pin` or `POST /family/shared-devices`) is a plain 422 `validation_failed` and does not count
+  as a wrong PIN. Validation (PIN format, `name`) runs before the 403/409 checks of these endpoints.
+- `POST /family/shared-devices` checks in this order: adult admin (403) → `already_shared_device` (409)
+  → `shared_device_limit_reached` (403) → `pin_setup_required` (409) → `current_pin`. The caller's token,
+  now bound to the device, also gets the 12 h profile-token expiry (`expires_at`), like every token on a
+  shared device; `last_switch_at` is set to the creation time.
+- `PUT /family/members/{member}/pin` checks yourself → 403 `forbidden`, an adult (also a co-teacher in a
+  Classroom) → 403 `forbidden`, then a Classroom student → 403 `pin_managed_by_member`.
+- PIN lockout: the escalation level stays until a right PIN or an admin setting/clearing the PIN (it does
+  not wear off with time). Setting your own new PIN (`PUT /me/pin`) also clears your lockout.
+- The per-device limit counts only PINs typed through the device key (switch, setup-pin). While it is
+  locked, **every** switch and setup-pin on that device answers 429 `pin_locked` (also open profiles);
+  other devices are not affected.
+- Switch: `unlock_member_id` for an `open` profile is 422 too (only `admin_pin_unlocks` profiles take it);
+  a `setup` profile answers 409 `pin_setup_required` before that check. `unlock_member_id` that is not an
+  active adult admin with a PIN (or not in the family) → 422 on `unlock_member_id`. Wrong unlock PINs
+  count for the admin whose PIN was typed.
+- Setup-pin: if the student got a PIN in the meantime → 409 `pin_setup_unavailable`. The setup token is
+  not fresh (it is a switch).
+- A switch/setup token's `devices` row: name = shared device name, platform = shared device platform. A
+  real sign-in with the key keeps the request's `platform` and also uses the shared device's name.
+- `current_member_id` is the active member whose token on the device has not expired (an expired 12 h
+  token shows the picker: `null`).
+- Social sign-in with a key for a user who is not a member (also a brand-new account): 403 `forbidden`
+  and nothing is created or linked. Sign-in code with another family's key: 403 and the code stays unused.
+- Removing a member (any age) also revokes their tokens on the family's shared devices; their personal
+  devices are unchanged (as before). Push: a profile whose token on a shared device expired gets no
+  pushes there.
+- `/me/export`: `memberships[].pin_set` for every membership; `memberships[].shared_devices` only on
+  admin memberships (the devices that membership turned on, still existing).
+
 ### Support messages (2026-11-08)
 Signed-in **family admins** can write to the Brainy Clan support team from the app (children and
 other members cannot: support replies go to an email address, and we don't collect contact details
@@ -1401,3 +1594,4 @@ before store submission** (the pages show a "Draft" banner until `LEGAL_DRAFT=fa
 - 2026-11-21 — Classroom notes (no shape change): the app's teacher sign-up door ("I'm a teacher — create a class") uses the same account and calls; known limit accepted for launch: one login belongs to one family or one class (`POST /families` → 409 `already_in_family`).
 - 2026-11-21 — Owner ages: the minimum age is now **18 for every plan**. `family.owner_min_age` 16 → 18 (data migration), same as `classroom.owner_min_age`. Self sign-up (`POST /auth/register`, social sign-up) is again adults only (13–17 → 422 on `birth_year`); `POST /families` under 18 → 403 `owner_too_young` with `min_age: 18`; an invited teen signing in with or linking Google / Apple / Facebook → 403 `forbidden` (as before 2026-11-20). No shape change; both settings stay configurable.
 - 2026-12-12 — Warm-up game (FTUE): `POST /play/sessions` accepts `mode: "warmup"` (no `category_id`; server picks an easy category) → exactly `play.warmup_items` (default 2) easy `multiple_choice` items; `completed` after the last answer, right or wrong (never `failed`); counts like a normal game and completes `first_game`; only while `first_game` is not done, else 409 `warmup_unavailable` (also when no warm-up content fits). Session gains `mode` (`normal` | `warmup`). New error code `warmup_unavailable` (409).
+- 2026-12-12 — Shared devices and profile PINs (contract, **backend built**; clarifications in the section "Built (2026-12-12)"): profile PINs (4–8 digits; adults always, family-plan children/teens optional and set by an admin, Classroom students always and only by themselves; `PUT /me/pin`, `PUT|DELETE /family/members/{member}/pin`), Member `pin`, `POST|GET|PATCH|DELETE /family/shared-devices`, device-key calls `GET /shared-device`, `POST /shared-device/switch`, `POST /shared-device/setup-pin`, `X-Shared-Device-Key` on `/auth/login|social|code`, AuthPayload and `/me` gain `shared_device`, Policy `shared_devices`, devices list `shared_device_id`, 12 h profile tokens on shared devices; 9 new error codes.

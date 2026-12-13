@@ -287,6 +287,23 @@ as written there; if something must change, update `docs/API.md` first and note 
     - No push.
     - Polled through a cursor endpoint next to `after`.
 
+- **Shared devices and profile PINs (2026-12-12, Moe: "a family of 6 needs 6 devices").**
+  - One tablet for everyone: an adult admin turns a device into a **shared device** ("Family device";
+    "Class device" in a Classroom). It opens on a "Who's playing?" picker; picking a profile gives the
+    device a normal token for that member only, so everything stays separate. Every plan, free included.
+  - **PINs, not one shared pass key** (Claude's advice, Moe agreed): a single key would let a child
+    become the parent or play as a sibling. PIN = 4–8 digits (Moe), never called a password.
+    - Adults: always need a PIN, set by themselves.
+    - Family plans: a child's or teen's profile is open unless an admin sets a PIN; a parent's PIN also
+      unlocks it.
+    - Classroom (Moe): students set and change their **own** PIN and no one else's PIN unlocks it, so
+      "no one can play as them". A teacher can only clear a forgotten PIN; the student sets a new one
+      with their code card or with a teacher's PIN typed for setup only.
+  - Safety: per-member PIN lockout (5 wrong → 5 min, 15 min, 60 min), per-device limit, back to the
+    picker after `shared_devices.auto_lock_minutes` (5) idle or in the background, 12 h profile tokens,
+    one member signed in per shared device at a time. Contract: API.md "Shared devices and profile PINs".
+  - Later idea (not built): a "Pass the tablet" family round on one device.
+
 ## Working rules
 
 - One milestone at a time. At the end of each, stop, summarize what was built and explain how to test it.
@@ -622,6 +639,13 @@ Goal: nobody feels lost after signing up. These are the principles; each plan an
   (never failed, so no second chance). Counts like a normal game (points, streak, goals, leaderboard) and
   completes `first_game`. Only while `first_game` is not done, else 409 `warmup_unavailable` (the app opens the
   category picker). Contract in API.md "Warm-up game (FTUE, 2026-12-12)".
+
+### B13 — Shared devices and profile PINs (2026-12-12, Moe)
+One tablet for the whole family or class, with a "Who's playing?" picker and profile PINs (decision
+above, "Shared devices and profile PINs"). Contract: API.md "Shared devices and profile PINs".
+- **Status (2026-12-12):** backend built (PINs and lockout, shared devices, picker, switch, teacher-PIN
+  setup, device key on real sign-in, 12 h profile tokens, admin panel list + "Turn off"); clarifications in
+  API.md "Built (2026-12-12)". Next: the app (picker, PIN pad, auto-lock) and Moe's device tests.
 
 ## Open questions
 - **Answered by Moe (2026-10-22)** — see "Decisions (2026-10-22)" above: iPhone + iPad; Play
