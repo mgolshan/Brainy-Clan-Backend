@@ -706,8 +706,8 @@
                     <img src="/images/site/clan/koala.svg" alt="" width="56" height="56" loading="lazy">
                     <h3>{{ $fr ? 'Une tablette suffit' : 'One tablet is enough' }}</h3>
                     <p>{{ $fr
-                        ? 'Pas besoin d’un appareil par personne : sur un appareil familial, chacun touche son image et tape son code PIN. Ses points, ses objectifs et son chat restent à lui.'
-                        : 'No need for a device each: on a family device, everyone taps their picture and types their PIN. Their points, goals and chat stay their own.' }}</p>
+                        ? 'Pas besoin d’un appareil par personne : sur un appareil familial, chacun touche son image et tape son code PIN. Ses points, ses objectifs et son chat restent à lui. Ou lancez une partie en famille et passez-vous la tablette.'
+                        : 'No need for a device each: on a family device, everyone taps their picture and types their PIN. Their points, goals and chat stay their own. Or start a family round and pass the tablet around.' }}</p>
                 </li>
             </ul>
         </div>

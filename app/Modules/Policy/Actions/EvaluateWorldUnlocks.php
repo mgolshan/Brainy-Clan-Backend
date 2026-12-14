@@ -5,6 +5,7 @@ namespace App\Modules\Policy\Actions;
 use App\Modules\Core\Exceptions\ApiException;
 use App\Modules\Family\Models\Family;
 use App\Modules\Family\Models\FamilyMember;
+use App\Modules\Policy\Models\AgeBand;
 use App\Modules\Policy\Models\ThemeWorld;
 use App\Modules\Policy\Support\ThemeWorldCatalog;
 use App\Modules\Policy\Support\WorldProgress;
@@ -130,6 +131,19 @@ class EvaluateWorldUnlocks
         $theme = $this->storedTheme($member);
 
         return $theme === null || $this->isUnlocked($member, $theme, $progress);
+    }
+
+    /**
+     * The world a member's screens show: their stored theme when it is unlocked, else their
+     * band's `ui_theme` (the shared-device picker's `theme`, a family round's `players[].theme`).
+     */
+    public function shownTheme(FamilyMember $member, ?AgeBand $band, ?WorldProgress $progress = null): string
+    {
+        $stored = $this->storedTheme($member);
+
+        return $stored !== null && $this->isUnlocked($member, $stored, $progress)
+            ? $stored
+            : (string) ($band?->rule('ui_theme') ?? 'modern');
     }
 
     /**

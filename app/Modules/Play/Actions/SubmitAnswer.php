@@ -36,7 +36,7 @@ class SubmitAnswer
     {
         return DB::transaction(function () use ($member, $sessionId, $sessionItemId, $response, $timeMs): array {
             /** @var PlaySession $session */
-            $session = PlaySession::query()->where('member_id', $member->id)->lockForUpdate()->findOrFail($sessionId);
+            $session = PlaySession::query()->where('member_id', $member->id)->outsideFamilyRounds()->lockForUpdate()->findOrFail($sessionId);
             $member->loadMissing('family', 'user');
             $session->setRelation('member', $member);
 
@@ -47,65 +47,78 @@ class SubmitAnswer
                 throw ApiException::validation('session_item_id', 'This item does not belong to the session.');
             }
 
-            if ($item->isAnswered()) {
-                throw ApiException::itemAlreadyAnswered();
-            }
-
-            $expectedStatus = $item->is_redemption ? PlaySession::STATUS_REDEMPTION : PlaySession::STATUS_ACTIVE;
-
-            if ($session->status !== $expectedStatus) {
-                throw ApiException::sessionNotActive();
-            }
-
-            $content = $item->playable();
-
-            if ($content === null) {
-                throw ApiException::sessionNotActive('This item is no longer available.');
-            }
-
-            $handler = $this->registry->get($content->type_key);
-            $responseErrors = $handler->validateResponse($content, $response);
-
-            if ($responseErrors !== []) {
-                throw ApiException::validation((string) array_key_first($responseErrors), $responseErrors[array_key_first($responseErrors)][0]);
-            }
-
-            $isCorrect = $handler->check($content, $response);
-            $points = $isCorrect && ! $item->is_redemption ? $item->points : 0;
-
-            $item->forceFill([
-                'response' => $response,
-                'is_correct' => $isCorrect,
-                'points_awarded' => $points,
-                'time_ms' => $timeMs,
-                'answered_at' => now(),
-            ])->save();
-
-            if ($isCorrect && $item->content_item_id !== null) {
-                MemberItemHistory::query()
-                    ->where('member_id', $session->member_id)
-                    ->where('content_item_id', $item->content_item_id)
-                    ->increment('times_correct');
-            }
-
-            $completed = $item->is_redemption
-                ? $this->applyRedemptionAnswer($session, $isCorrect)
-                : $this->applyRegularAnswer($session, $isCorrect, $points);
-
-            AnswerSubmitted::dispatch($item->id, $session->id, $session->family_id, $session->member_id, $item->content_item_id !== null ? $content->category_id : ($item->category_id ?? $session->category_id), $isCorrect, $points, $item->is_redemption);
-
-            if ($completed) {
-                SessionCompleted::dispatch($session->id, $session->family_id, $session->member_id, $session->points);
-            }
-
-            return [
-                'is_correct' => $isCorrect,
-                'correct_response' => $handler->correctResponse($content),
-                'explanation' => $handler->explanation($content),
-                'points_awarded' => $points,
-                'session' => $session,
-            ];
+            return $this->answer($session, $item, $response, $timeMs);
         });
+    }
+
+    /**
+     * Scores one item of a session the caller already loaded (and locked, inside the caller's
+     * transaction): the session needs `member` (with `family` and `user`), the item its
+     * `contentItem`. Also used by family rounds on the player's session.
+     *
+     * @param  array<string, mixed>  $response
+     * @return array{is_correct: bool, correct_response: array<string, mixed>, explanation: string|null, points_awarded: int, session: PlaySession}
+     */
+    public function answer(PlaySession $session, SessionItem $item, array $response, ?int $timeMs): array
+    {
+        if ($item->isAnswered()) {
+            throw ApiException::itemAlreadyAnswered();
+        }
+
+        $expectedStatus = $item->is_redemption ? PlaySession::STATUS_REDEMPTION : PlaySession::STATUS_ACTIVE;
+
+        if ($session->status !== $expectedStatus) {
+            throw ApiException::sessionNotActive();
+        }
+
+        $content = $item->playable();
+
+        if ($content === null) {
+            throw ApiException::sessionNotActive('This item is no longer available.');
+        }
+
+        $handler = $this->registry->get($content->type_key);
+        $responseErrors = $handler->validateResponse($content, $response);
+
+        if ($responseErrors !== []) {
+            throw ApiException::validation((string) array_key_first($responseErrors), $responseErrors[array_key_first($responseErrors)][0]);
+        }
+
+        $isCorrect = $handler->check($content, $response);
+        $points = $isCorrect && ! $item->is_redemption ? $item->points : 0;
+
+        $item->forceFill([
+            'response' => $response,
+            'is_correct' => $isCorrect,
+            'points_awarded' => $points,
+            'time_ms' => $timeMs,
+            'answered_at' => now(),
+        ])->save();
+
+        if ($isCorrect && $item->content_item_id !== null) {
+            MemberItemHistory::query()
+                ->where('member_id', $session->member_id)
+                ->where('content_item_id', $item->content_item_id)
+                ->increment('times_correct');
+        }
+
+        $completed = $item->is_redemption
+            ? $this->applyRedemptionAnswer($session, $isCorrect)
+            : $this->applyRegularAnswer($session, $isCorrect, $points);
+
+        AnswerSubmitted::dispatch($item->id, $session->id, $session->family_id, $session->member_id, $item->content_item_id !== null ? $content->category_id : ($item->category_id ?? $session->category_id), $isCorrect, $points, $item->is_redemption);
+
+        if ($completed) {
+            SessionCompleted::dispatch($session->id, $session->family_id, $session->member_id, $session->points, $session->isFamilyRound());
+        }
+
+        return [
+            'is_correct' => $isCorrect,
+            'correct_response' => $handler->correctResponse($content),
+            'explanation' => $handler->explanation($content),
+            'points_awarded' => $points,
+            'session' => $session,
+        ];
     }
 
     /**
@@ -119,8 +132,8 @@ class SubmitAnswer
             $session->mistakes++;
         }
 
-        if ($session->isWarmup()) {
-            // The warm-up game ends after its last item, right or wrong; it never fails.
+        if ($session->completesAfterLastItem()) {
+            // The warm-up game and family-round sessions end after their last item, right or wrong; they never fail.
             $finished = ! SessionItem::query()
                 ->where('play_session_id', $session->id)
                 ->where('is_redemption', false)

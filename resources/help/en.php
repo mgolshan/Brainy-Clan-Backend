@@ -268,6 +268,20 @@ return [
                 'keywords' => ['resume', 'continue', 'pause', 'leave', 'unfinished', 'quit'],
             ],
             [
+                'id' => 'family-round',
+                'title' => 'Family round: pass the tablet',
+                'summary' => 'Play together on one device. Everyone gets questions at their own level.',
+                'steps' => [
+                    'On **Home** or **Play**, tap **Family round**.',
+                    'Tap who is playing, 2 to 6 people, in the order you want to take turns. Pick 3 or 5 questions each, and **Mix** or one category. Then tap **Start the round**.',
+                    'Some players type their PIN once before the round starts: adults always, and children only if their profile has a PIN and the person starting is not a parent. In a class, each student types their own.',
+                    'The app says **Pass to Sam!** Give Sam the device; Sam taps to see the question and answers. Then it is the next person\'s turn.',
+                    'At the end you see the family scoreboard. Everyone\'s points go into their own account and count for streaks and goals.',
+                ],
+                'tip' => 'Want to stop early? Tap **Stop the round**: points already won stay. A round you leave open can be picked up again with **Continue the family round**.',
+                'keywords' => ['family round', 'pass the tablet', 'pass and play', 'together', 'one device', 'party', 'game night', 'turns', 'class round', 'scoreboard'],
+            ],
+            [
                 'id' => 'streaks-ranking',
                 'title' => 'Streaks and the family ranking',
                 'summary' => 'Home shows your points, your streak and who leads this week.',

@@ -5,7 +5,6 @@ namespace App\Modules\Family\Actions;
 use App\Modules\Core\Support\Iso;
 use App\Modules\Family\Models\FamilyMember;
 use App\Modules\Family\Models\SharedDevice;
-use App\Modules\Family\Support\Accessibility;
 use App\Modules\Family\Support\ProfilePins;
 use App\Modules\Policy\Actions\EvaluateWorldUnlocks;
 use App\Modules\Policy\PolicyResolver;
@@ -47,10 +46,7 @@ class BuildSharedDevicePicker
 
         $profiles = $members->map(function (FamilyMember $member) use ($progress): array {
             $band = $this->policy->bandForMember($member);
-            $storedTheme = Accessibility::forMember($member, $band)['theme'];
-            $theme = $storedTheme !== null && $this->worlds->themeUnlocked($member, $progress[$member->id] ?? null)
-                ? $storedTheme
-                : (string) ($band?->rule('ui_theme') ?? 'modern');
+            $theme = $this->worlds->shownTheme($member, $band, $progress[$member->id] ?? null);
 
             return [
                 'member_id' => $member->id,

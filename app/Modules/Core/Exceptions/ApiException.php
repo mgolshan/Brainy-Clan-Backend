@@ -321,6 +321,40 @@ class ApiException extends RuntimeException
     }
 
     /**
+     * No family-round questions fit that player (docs/API.md "Family round"); the body has `member_id`.
+     */
+    public static function roundContentUnavailable(int $memberId): self
+    {
+        return new self('round_content_unavailable', 'There are not enough questions for this player yet. Try another category or player.', 409, extra: ['member_id' => $memberId]);
+    }
+
+    /**
+     * The family-round item is not the current turn.
+     */
+    public static function roundTurnMismatch(): self
+    {
+        return new self('round_turn_mismatch', 'It is not this question\'s turn.', 409);
+    }
+
+    /**
+     * The family round is completed or abandoned.
+     */
+    public static function roundNotActive(): self
+    {
+        return new self('round_not_active', 'This family round has ended.', 409);
+    }
+
+    /**
+     * The same error with more body fields (e.g. a family round adds `member_id` to the `pin_*` errors).
+     *
+     * @param  array<string, int|string>  $extra
+     */
+    public function withExtra(array $extra): self
+    {
+        return new self($this->errorCode, $this->getMessage(), $this->status, $this->errors, [...$this->extra, ...$extra], $this->headers);
+    }
+
+    /**
      * A 422 with field errors, for domain validation that happens inside an Action.
      */
     public static function validation(string $field, string $message): self

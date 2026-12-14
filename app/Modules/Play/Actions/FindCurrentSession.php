@@ -7,7 +7,8 @@ use App\Modules\Play\Models\PlaySession;
 
 /**
  * The member's most recent unfinished session (`active`, `failed` or `redemption`), the game the
- * app offers to continue; null when there is none.
+ * app offers to continue; null when there is none. Never a family-round session (those are
+ * continued through `GET /family-rounds/current`).
  */
 class FindCurrentSession
 {
@@ -15,6 +16,7 @@ class FindCurrentSession
     {
         $session = PlaySession::query()
             ->where('member_id', $member->id)
+            ->outsideFamilyRounds()
             ->whereIn('status', PlaySession::UNFINISHED_STATUSES)
             ->orderByDesc('started_at')
             ->orderByDesc('id')

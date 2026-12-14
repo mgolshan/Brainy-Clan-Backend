@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Play\Http\Controllers\FamilyRoundController;
 use App\Modules\Play\Http\Controllers\SessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -13,4 +14,12 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'family'])->prefix('play/sess
     Route::post('{session}/second-chance', [SessionController::class, 'secondChance'])->whereNumber('session')->name('api.v1.play.sessions.second-chance');
     Route::post('{session}/redemption', [SessionController::class, 'redemption'])->whereNumber('session')->name('api.v1.play.sessions.redemption');
     Route::post('{session}/abandon', [SessionController::class, 'abandon'])->whereNumber('session')->name('api.v1.play.sessions.abandon');
+});
+
+Route::middleware(['auth:sanctum', 'throttle:api', 'family'])->prefix('family-rounds')->group(function () {
+    Route::post('/', [FamilyRoundController::class, 'store'])->name('api.v1.family-rounds.store');
+    Route::get('current', [FamilyRoundController::class, 'current'])->name('api.v1.family-rounds.current');
+    Route::get('{round}', [FamilyRoundController::class, 'show'])->whereNumber('round')->name('api.v1.family-rounds.show');
+    Route::post('{round}/answers', [FamilyRoundController::class, 'answer'])->whereNumber('round')->name('api.v1.family-rounds.answer');
+    Route::post('{round}/abandon', [FamilyRoundController::class, 'abandon'])->whereNumber('round')->name('api.v1.family-rounds.abandon');
 });

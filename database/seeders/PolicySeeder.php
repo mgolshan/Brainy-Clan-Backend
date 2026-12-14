@@ -125,6 +125,7 @@ class PolicySeeder extends Seeder
             ['global', null, 'feature_flags', [], 'Feature flags sent to the app (merged global <- tier <- age band).'],
             ['global', null, 'shared_devices.auto_lock_minutes', 5, 'Family devices: minutes without a touch (or in the background) before the app goes back to the "Who\'s playing?" picker, 1-60.'],
             ['global', null, 'shared_devices.profile_token_hours', 12, 'Family devices: hours a profile stays signed in on a shared device before the picker shows again.'],
+            ['global', null, 'family_round.max_players', 6, 'Family round ("Pass the tablet"): most players in one round, 2-6.'],
 
             ['tier', 'free', 'limits.max_members', 2, 'Free tier: admin + 1 member.'],
             ['tier', 'free', 'limits.max_adults', null, 'Free tier: no limit on adult members (null); the member limit applies.'],

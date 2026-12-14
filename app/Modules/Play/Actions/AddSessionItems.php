@@ -82,6 +82,63 @@ class AddSessionItems
         return $this->store($session, $items->map(fn (ContentItem $item) => ['content' => $item])->values()->all(), redemption: false, isNew: true);
     }
 
+    /**
+     * Stores the first items of several new sessions at once (a family round, one session per
+     * player): one insert for every row plus one history upsert, whatever the session count.
+     * Positions start at 1 in each session, in the given order.
+     *
+     * @param  list<array{session: PlaySession, items: list<ContentItem>}>  $batches
+     */
+    public function addContentToSessions(array $batches): void
+    {
+        $now = now();
+        $rows = [];
+        $history = [];
+
+        foreach ($batches as $batch) {
+            foreach (array_values($batch['items']) as $index => $contentItem) {
+                $rows[] = $this->row([
+                    'play_session_id' => $batch['session']->id,
+                    'content_item_id' => $contentItem->id,
+                    'type_key' => $contentItem->type_key,
+                    'category_id' => null,
+                    'seed' => null,
+                    'position' => $index + 1,
+                    'is_redemption' => false,
+                    'points' => $this->contentPoints($contentItem),
+                    'payload' => null,
+                    'answer' => null,
+                ], $now);
+
+                $history[] = [
+                    'member_id' => $batch['session']->member_id,
+                    'content_item_id' => $contentItem->id,
+                    'times_seen' => 1,
+                    'last_seen_at' => (new MemberItemHistory)->fromDateTime($now),
+                ];
+            }
+        }
+
+        if ($rows === []) {
+            return;
+        }
+
+        SessionItem::query()->insert($rows);
+        MemberItemHistory::query()->upsert(
+            $history,
+            ['member_id', 'content_item_id'],
+            ['times_seen' => DB::raw('times_seen + 1'), 'last_seen_at'],
+        );
+    }
+
+    /**
+     * What a correct answer on this content item is worth (its challenge type decides; at least 1).
+     */
+    public function contentPoints(ContentItem $item): int
+    {
+        return $this->registry->has($item->type_key) ? max(1, $this->registry->get($item->type_key)->points($item)) : 1;
+    }
+
     public function topUp(PlaySession $session): void
     {
         $needed = ($session->target_points - $session->points) + ($session->blunder_cap - $session->mistakes);
@@ -347,10 +404,5 @@ class AddSessionItems
             ->map(fn ($points) => (int) $points)
             ->values()
             ->all();
-    }
-
-    private function contentPoints(ContentItem $item): int
-    {
-        return $this->registry->has($item->type_key) ? max(1, $this->registry->get($item->type_key)->points($item)) : 1;
     }
 }

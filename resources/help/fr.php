@@ -262,6 +262,20 @@ return [
                 'keywords' => ['reprendre', 'continuer', 'pause', 'quitter', 'partie en cours', 'arrêter'],
             ],
             [
+                'id' => 'family-round',
+                'title' => 'Partie en famille : passez la tablette',
+                'summary' => 'Jouez ensemble sur un seul appareil. Chacun reçoit des questions à son niveau.',
+                'steps' => [
+                    'Sur **Accueil** ou **Jouer**, touchez **Partie en famille**.',
+                    'Touchez les joueurs, de 2 à 6, dans l’ordre où vous voulez jouer. Choisissez 3 ou 5 questions chacun, et **Mélange** ou une catégorie. Touchez ensuite **Lancer la partie**.',
+                    'Certains joueurs tapent leur code PIN une fois avant le début : les adultes toujours, et les enfants seulement si leur profil a un code PIN et que la personne qui lance la partie n’est pas un parent. Dans une classe, chaque élève tape le sien.',
+                    'L’application affiche **Passe à Sam !** Donnez l’appareil à Sam ; Sam touche l’écran pour voir sa question et répond. C’est ensuite au tour du joueur suivant.',
+                    'À la fin, vous voyez le tableau des scores de la famille. Les points de chacun vont dans son propre compte et comptent pour les séries et les objectifs.',
+                ],
+                'tip' => 'Envie d’arrêter avant la fin ? Touchez **Arrêter la partie** : les points déjà gagnés restent. Une partie laissée ouverte se reprend avec **Reprendre la partie en famille**.',
+                'keywords' => ['partie en famille', 'passer la tablette', 'jouer ensemble', 'un appareil', 'soirée jeux', 'tours', 'partie en classe', 'tableau des scores'],
+            ],
+            [
                 'id' => 'streaks-ranking',
                 'title' => 'Séries et classement familial',
                 'summary' => 'L’accueil montre vos points, votre série et qui mène cette semaine.',

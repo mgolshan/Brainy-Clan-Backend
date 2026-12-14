@@ -58,6 +58,9 @@ final class ErrorCodes
         'shared_device_invalid' => ['status' => 401, 'meaning' => 'Unknown or turned-off shared device key'],
         'shared_device_limit_reached' => ['status' => 403, 'meaning' => 'Tier limit on shared devices reached (`shared_devices.max`)'],
         'already_shared_device' => ['status' => 409, 'meaning' => 'This device is already a shared device'],
+        'round_content_unavailable' => ['status' => 409, 'meaning' => 'No family-round questions fit that player (body has `member_id`)'],
+        'round_turn_mismatch' => ['status' => 409, 'meaning' => 'That family-round item is not the current turn'],
+        'round_not_active' => ['status' => 409, 'meaning' => 'The family round is completed or abandoned'],
     ];
 
     public static function status(string $code): int

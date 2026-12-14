@@ -78,6 +78,9 @@ and add a line to the changelog at the bottom.
 | `shared_device_invalid` | 401 | Unknown or turned-off shared device key |
 | `shared_device_limit_reached` | 403 | Tier limit on shared devices reached (`shared_devices.max`) |
 | `already_shared_device` | 409 | This device is already a shared device |
+| `round_content_unavailable` | 409 | No family-round questions fit that player (body has `member_id`) |
+| `round_turn_mismatch` | 409 | That family-round item is not the current turn |
+| `round_not_active` | 409 | The family round is completed or abandoned |
 | `not_found` | 404 | |
 
 ## Shared objects
@@ -497,6 +500,134 @@ sessions are `"normal"`).
 **Errors:** 409 `warmup_unavailable` (first game already done, or no warm-up content fits the member),
 422 `validation_failed` (`mode` invalid), plus the usual 401 / 409 `no_family` / 429. An older server
 answers 422 on `category_id` (it does not know `mode`): the app falls back to the category picker.
+
+### Family round ("Pass the tablet", contract 2026-12-13)
+One device, 2–6 players taking turns: the app says "Sam's turn!", Sam answers a question at **their
+own level**, then the device goes to the next player. It ends with a family scoreboard, and every
+player's points go into **their own account**. Every plan (in a Classroom the app calls it "Class
+round"). The app calls it "Family round" / "Partie en famille".
+
+**How it is built:** a round holds one play session per player with `mode: "family_round"`. Each
+answer is scored by the normal answer logic on that player's session, so points, streak,
+leaderboard, goals, stats, item history and world unlocks work exactly like a normal game.
+Family-round sessions are invisible to the normal play endpoints: they never abandon, and are never
+abandoned by, the player's own games; `GET /play/sessions/current` never returns them;
+`GET /play/sessions/{id}` and `/answers` on them → 404 for everyone (play them through the round).
+They send **no** `family_activity` push (the family was there). They count for `first_game`.
+
+Round:
+```json
+{ "id": 4, "status": "active", "turns_per_player": 3, "category_id": null,
+  "started_by_member_id": 1,
+  "current_turn": { "member_id": 7, "round_item_id": 31, "turn": 2, "of": 9 },
+  "players": [
+    { "member_id": 1, "nickname": "Mom", "avatar": "owl-mom", "theme": "modern",
+      "answered": 1, "correct": 1, "points": 1 },
+    { "member_id": 7, "nickname": "Sam", "avatar": "fox", "theme": "jungle",
+      "answered": 0, "correct": 0, "points": 0 } ],
+  "started_at": "...", "completed_at": null }
+```
+- `status`: `active` | `completed` | `abandoned`. `current_turn` is null unless `active`.
+- Turn order: players in the order sent, round-robin (turn 1 = player 1's first item, turn 2 =
+  player 2's first item, …). `turn` is 1-based; `of` = players × `turns_per_player`.
+- `players[].theme`: the player's unlocked world, else their `default_ui_theme` (the app shows each
+  turn in that player's world). `points` = points earned in this round.
+
+Round item (answers stripped, like a session item):
+```json
+{ "id": 31, "turn": 2, "member_id": 7, "category_id": 4, "type": "multiple_choice", "points": 1,
+  "payload": { ... }, "answered": false, "is_correct": null }
+```
+`is_correct` is set once answered.
+
+**Endpoints** (auth, needs family; `/family-rounds/*`):
+- `POST /family-rounds` — start. Body: `players: [{ "member_id": 7, "pin": "5931"? }]` (2 to
+  `family_round.max_players` (6), distinct active members of my family; I may or may not play),
+  `turns_per_player` (`3` | `5`, default 3), `category_id?` (null or absent = **Mix**).
+  - **Who may join, and with what** (same rules as the shared-device picker): me → nothing; an open
+    profile (family-plan child or teen without a PIN) → nothing; a family-plan child or teen whose
+    PIN an admin set → nothing when **I am an adult admin**, else that player's `pin`; anyone whose
+    PIN is self-set (adults, Classroom students) → that player's own `pin` (a parent's PIN never
+    stands in for it). A player who needs a PIN but has none (an adult or a Classroom student
+    without a PIN) → 409 `pin_setup_required` with `member_id`. A wrong PIN →
+    422 `pin_incorrect` with `member_id`, `attempts_left` and `errors["players.N.pin"]`; a lock →
+    429 `pin_locked` with `member_id` and `retry_after`. The same per-member lockout as everywhere
+    (it counts against the player whose PIN was typed). Players are checked in order; nothing is
+    created unless every player passes.
+  - **Items:** for each player, `turns_per_player` easy-to-pass **`multiple_choice`** items, chosen
+    like a normal session (published, the player's age, locale, difficulty range, least-seen first).
+    With `category_id`: from that category's subtree when the player may play it (age and tier) and
+    it has enough such items; otherwise (and for Mix) from the categories that player may play,
+    one item per category where possible so turns feel varied. No content at all for a player →
+    409 `round_content_unavailable` with `member_id`.
+  - Starting a round abandons **my** previous active round (not anyone's normal games).
+  - → **201** `{ data: { round: Round, items: RoundItem[] } }`. 422 `validation_failed` for a bad body
+    (count, duplicates, not an active member, bad `turns_per_player`, unknown `category_id`).
+- `GET /family-rounds/current` → `{ data: { round, items } | null }` — my latest `active` round (to
+  offer "Continue the family round"). Rounds with no answer for 24 h are abandoned by the hourly job
+  (with their sessions).
+- `GET /family-rounds/{round}` → `{ data: { round, items } }` — only the member who started it
+  (else 404).
+- `POST /family-rounds/{round}/answers` — Body: `round_item_id, response, time_ms`. Only the starter.
+  The item must be the **current turn** (else 409 `round_turn_mismatch`); round not `active` → 409
+  `round_not_active`. Same response validation as play answers (malformed → 422, not counted).
+  → `{ data: { is_correct, correct_response, explanation, points_awarded, round: Round } }`. The last
+  answer completes the round (`completed_at`), and every player session completes (never `failed`,
+  no second chance or redemption).
+- `POST /family-rounds/{round}/abandon` — only the starter. Points already earned stay. → `{ data: Round }`.
+
+**Policy** gains `"family_round": { "max_players": 6, "turns_per_player": [3, 5] }` (global setting
+`family_round.max_players`, 2–6).
+
+**Constant queries:** start, show and answer are a fixed number of queries whatever the player count.
+
+**New error codes:** `round_content_unavailable` 409 (`member_id`), `round_turn_mismatch` 409,
+`round_not_active` 409. `pin_incorrect` / `pin_locked` / `pin_setup_required` gain `member_id` here.
+
+**Built (2026-12-13) — clarifications** (backend; the shapes above are unchanged):
+- A round item `id` is the id of that player's session item (the hidden `family_round` session); `GET
+  /play/sessions/{id}` and every other `/play/sessions/*` endpoint answer 404 on those sessions, also for the player.
+- Start checks in this order: the body (422: `players` 2 to `family_round.max_players`, `players.*.member_id`
+  distinct, `turns_per_player` 3 or 5 — `null` or absent = 3, `category_id` an existing category or null) →
+  `players.N.member_id` an **active member of my family** (else 422 on that field) → the players in order (PINs) →
+  the questions (409 `round_content_unavailable`). Nothing is created before all of them pass. `players.N.pin` is
+  a string (`"0042"`, not a number), like the switch's `pin`.
+- PINs: "adult admin" = role `admin` with an adult or senior band; the starter never types their own PIN. A `pin`
+  sent for a player who needs none is ignored (not checked, never counted). A `pin` not sent (absent, `null` or `""`)
+  for a player who needs one → 422 `pin_incorrect` with `member_id`, the **unchanged** `attempts_left` and
+  `errors["players.N.pin"]`, never counted as a wrong try (the app cannot always tell who has a PIN: ask for it and
+  retry); while that player is locked → 429 `pin_locked` instead. A wrong PIN → 422
+  `pin_incorrect` with `member_id`, `attempts_left` and `errors["players.N.pin"]`; a lock → 429 `pin_locked` with
+  `member_id`, `retry_after` and the `Retry-After` header. There is no per-device limit here (no device key). The
+  PINs of the players **before** the first failing one are checked (a right one resets that member's count, like a
+  switch). `pin_setup_required` (409, `member_id`): an adult or Classroom student without a PIN. Other endpoints'
+  `pin_*` errors have no `member_id` (unchanged).
+- `round_content_unavailable` also when a player has **fewer** fitting questions than `turns_per_player` (not only
+  none), so every round has exactly players × `turns_per_player` turns. The first such player (in order) is named.
+- Picking, per player: inside their difficulty range, least seen first, then questions up to their default
+  difficulty before harder ones, then random; when the range runs dry, the nearest difficulties. "Enough" in the
+  chosen category = at least `turns_per_player` fitting questions in its subtree (any difficulty). Mix spreads the
+  turns over the top-level categories the player may play (one per category before a second one). English
+  questions are used only without a translation in the player's locale (as in a session).
+- Round `category_id` is what was asked (null = Mix), also when some players got Mix because the category did not
+  fit them.
+- Answers are taken one at a time per round (the round is locked). Order of checks: not my round → 404; round not
+  `active` → 409 `round_not_active`; `round_item_id` that is not an item of this round → 422 on `round_item_id`;
+  any item but the current turn (a later one or an answered one) → 409 `round_turn_mismatch`; malformed `response`
+  → 422 (`response.choice_id`), nothing counted. The answer's `round` is the Round object (no `items`).
+- `players[].answered` / `correct` / `points` count this round's answers only. A player's session completes after
+  their last item (all wrong is fine), so every session is `completed` when the round is; `first_game` counts a
+  completed round session, not an abandoned one.
+- `POST …/abandon` → `{ data: Round }` (no `items`); its unfinished sessions become `abandoned`; the ledger is
+  untouched. 409 `round_not_active` when already completed or abandoned.
+- `GET /family-rounds/current`: my latest `active` round (by start). A round I did not start never shows there,
+  also when I play in it.
+- Hourly job: a round is idle when its last answer (or its start) is older than 24 h; it is abandoned with its
+  unfinished sessions. A round's session is never abandoned on its own by the 24 h session rule.
+- A member removed after the round started keeps their turns in it (members are checked at the start only).
+- Policy `family_round.turns_per_player` is fixed `[3, 5]`; `max_players` is the global setting kept within 2–6.
+- Start, show, current and answer are a fixed number of queries for 2–6 players (all PINs in one locked read; a
+  reset write only for a PIN owner whose wrong-PIN count was not zero).
 
 ### Challenge payloads (`type` → `payload`, `response`, `correct_response`)
 
@@ -1595,3 +1726,4 @@ before store submission** (the pages show a "Draft" banner until `LEGAL_DRAFT=fa
 - 2026-11-21 — Owner ages: the minimum age is now **18 for every plan**. `family.owner_min_age` 16 → 18 (data migration), same as `classroom.owner_min_age`. Self sign-up (`POST /auth/register`, social sign-up) is again adults only (13–17 → 422 on `birth_year`); `POST /families` under 18 → 403 `owner_too_young` with `min_age: 18`; an invited teen signing in with or linking Google / Apple / Facebook → 403 `forbidden` (as before 2026-11-20). No shape change; both settings stay configurable.
 - 2026-12-12 — Warm-up game (FTUE): `POST /play/sessions` accepts `mode: "warmup"` (no `category_id`; server picks an easy category) → exactly `play.warmup_items` (default 2) easy `multiple_choice` items; `completed` after the last answer, right or wrong (never `failed`); counts like a normal game and completes `first_game`; only while `first_game` is not done, else 409 `warmup_unavailable` (also when no warm-up content fits). Session gains `mode` (`normal` | `warmup`). New error code `warmup_unavailable` (409).
 - 2026-12-12 — Shared devices and profile PINs (contract, **backend built**; clarifications in the section "Built (2026-12-12)"): profile PINs (4–8 digits; adults always, family-plan children/teens optional and set by an admin, Classroom students always and only by themselves; `PUT /me/pin`, `PUT|DELETE /family/members/{member}/pin`), Member `pin`, `POST|GET|PATCH|DELETE /family/shared-devices`, device-key calls `GET /shared-device`, `POST /shared-device/switch`, `POST /shared-device/setup-pin`, `X-Shared-Device-Key` on `/auth/login|social|code`, AuthPayload and `/me` gain `shared_device`, Policy `shared_devices`, devices list `shared_device_id`, 12 h profile tokens on shared devices; 9 new error codes.
+- 2026-12-13 — Family round ("Pass the tablet", contract, **backend built**; clarifications in "Built (2026-12-13)"): `POST /family-rounds`, `GET /family-rounds/current`, `GET /family-rounds/{round}`, `POST /family-rounds/{round}/answers`, `POST /family-rounds/{round}/abandon`; Round and RoundItem objects; sessions `mode: "family_round"` (hidden from the normal play endpoints, no `family_activity` push); Policy `family_round`; errors `round_content_unavailable`, `round_turn_mismatch`, `round_not_active`; `pin_*` errors gain `member_id` in rounds.

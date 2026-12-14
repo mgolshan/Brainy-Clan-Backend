@@ -34,6 +34,7 @@ Milestones are defined in `docs/PLAN.md`.
 | B12 Plans — step 4 FTUE / onboarding (2026-11-21) | Done | `GET /me/onboarding`, `POST /me/onboarding/{step}`, `POST /me/onboarding/dismiss` (auth, no family needed) per the app's FTUE-CONTRACT.md: per-user progress (`onboarding_progress`), 24 step keys (14 manual, 10 derived from real data, stored once true), 422 on unknown/derived keys, server-picked `flow` + `required_steps` / `optional_steps` (additive), constant queries (≤ 1 derive query), export + erasure, help center article. B12 done on the backend |
 | B13 Shared devices and profile PINs (2026-12-12) | Done (backend) | Profile PINs (4–8 digits, hashed, `managed_by`), per-member lockout 5/15/60 min + 30/h per device, `PUT /me/pin` (fresh-token rule), admin set/clear, shared devices CRUD (adult admin, tier limit, key shown once, SHA-256 stored), picker / switch / teacher-PIN setup with `X-Shared-Device-Key`, key on `/auth/login|social|code`, one member per device, 12 h profile tokens, Member `pin`, AuthPayload + `/me` `shared_device`, Policy `shared_devices`, admin "Family devices" list + Turn off, export, scrubber |
 | FTUE warm-up game (2026-12-12) | Done | `POST /play/sessions { mode: "warmup" }`: `play.warmup_items` (2) easy multiple-choice items in a server-picked category, completed after the last answer, counts normally, completes `first_game`; 409 `warmup_unavailable` once the first game is done; session `mode` |
+| Family round "Pass the tablet" (2026-12-13) | Done (backend) | `POST /family-rounds`, `GET /family-rounds/current`, `GET /family-rounds/{round}`, answers, abandon: 2–6 players on one device, one hidden `family_round` play session per player (own points, streak, goals, leaderboard, worlds, `first_game`), picker PIN rules with `member_id` on `pin_*`, round-robin turns, Mix spread over categories, hourly idle abandon, no `family_activity` push, Policy `family_round` (`family_round.max_players` 6), constant queries |
 
 ## Next up
 
@@ -394,6 +395,44 @@ curl http://localhost:8080/api/v1/health
 - Production image: see `docs/DEPLOY.md` "Local test of the production image"; backups: DEPLOY.md section 9.
 
 ## Log
+
+### 2026-12-13 Family round "Pass the tablet" (Moe: "You can build it now")
+- **Contract:** API.md "Family round ("Pass the tablet", contract 2026-12-13)" (coordinator), now with "Built
+  (2026-12-13) — clarifications" (check order, ignored `pin`, a `pin` not sent → `pin_incorrect` never counted (app team), `pin` is a string, fewer questions than turns → 409, picking order,
+  round `category_id` as asked, answer check order and 422 for an id outside the round, abandon/current details,
+  removed members keep their turns). Changelog line → backend built. PLAN.md milestone line under B13.
+- **Code:** migrations `2026_12_13_100000_create_family_rounds_table` (`family_rounds`; `play_sessions.family_round_id`
+  + `round_position`) and `2026_12_13_100100_add_family_round_settings` (global `family_round.max_players` 6);
+  `PolicySeeder`; `PolicyResolver` (Policy `family_round`, `familyRoundMaxPlayers()` 2–6, `FAMILY_ROUND_TURNS`).
+  `FamilyRound` model + factory; `PlaySession` `MODE_FAMILY_ROUND`, `round()`, `scopeOutsideFamilyRounds()`,
+  `completesAfterLastItem()`. Actions: `StartFamilyRound` (members in one query, join rules via `ProfilePins`, PINs
+  via the new `VerifyProfilePin::handleMany()` — one locked read for all PIN owners, same lockout, `member_id` on the
+  error), `PickFamilyRoundItems` (one UNION ALL candidate query over the players' locales, one history query, one
+  item query; range → easier first → nearest; category subtree or Mix spread over top-level categories),
+  `FindFamilyRound`, `SubmitFamilyRoundAnswer` (round locked, turn check, scores through the extracted
+  `SubmitAnswer::answer()`), `AbandonFamilyRound` (two bulk updates; also "abandon my previous round").
+  `AddSessionItems::addContentToSessions()` (one insert + one history upsert for every player),
+  `ResolveCategoryAccess::playableRoots()`, `EvaluateWorldUnlocks::shownTheme()` (now also used by the shared-device
+  picker), `FamilyRoundBoard` (turn order, current turn). Normal play: `StartSession` (abandon-previous), `FindCurrentSession`,
+  `SubmitAnswer::handle()` and `SessionController` (show, answers, second chance, redemption, abandon) skip
+  family-round sessions (404). `AbandonIdleSessions`: idle rounds (24 h since `last_activity_at`) go with their
+  sessions; round sessions are skipped by the session rule. `SessionCompleted` gains `isFamilyRound`;
+  `NotifyFamilyActivity` is not queued for it. `ApiException` `roundContentUnavailable()` / `roundTurnMismatch()` /
+  `roundNotActive()` / `withExtra()`, `ErrorCodes`. Controller `FamilyRoundController` + requests + resources
+  (Scramble docblocks). No Filament change (there is no admin play-session view; the setting is in Settings).
+- **Review fixes (second agent, after the first was cut off):** a `pin` not sent for a player who needs one now
+  answers 422 `pin_incorrect` (`member_id`, unchanged `attempts_left`, `errors["players.N.pin"]`, never counted) or
+  429 `pin_locked` while locked, instead of a plain `validation_failed` (`VerifyProfilePin` outcome `missing`);
+  `FamilyRoundItemResource` wraps the `SessionItem` model (no new Scramble warning); goals test made time-zone safe.
+- **Tests (43 new):** `FamilyRoundTest`: shapes, every join rule (self, open profile, admin-set PIN with adult-admin /
+  teen / non-admin adult starter, self-set adult and Classroom PINs, parent PIN never accepted, PIN not sent → `pin_incorrect` uncounted / `pin_locked`, ignored PINs,
+  `pin_setup_required`, `pin_incorrect` fields, 5/15 lockout 429 with `member_id`, order of checks, nothing
+  created), validation and the max-players setting, 5 turns, Policy, items (age, difficulty order + fallback,
+  least seen, locale with translations, category vs Mix, Mix spread, tier lock, content unavailable), round-robin
+  turns and `current_turn`, starter only, turn mismatch, malformed response, ledger/streak/leaderboard/goals/stats,
+  completion, abandon, abandon-previous both ways, normal endpoints 404 + `current`, no `family_activity`,
+  `first_game`, hourly job (rounds and orphans), removed member keeps their turns, themes, constant queries for start/show/answer with 2 vs 6 players.
+- **Checks:** Pint and PHPStan clean; `scramble:export` OK (the 3 old warnings only); dev DB migrated; full suite 1619 passed, 1 skipped, 1 failed (`UnfinishedSessionsTest` idle-sweep query count: the sweep now has one extra id query for idle rounds, 2 → 3, constant; expectation updated, file green 14/14).
 
 ### 2026-12-12 Shared devices and profile PINs (B13, Moe: "a family of 6 needs 6 devices")
 - **Contract:** API.md "Shared devices and profile PINs (contract 2026-12-12)" (coordinator), now with "Built

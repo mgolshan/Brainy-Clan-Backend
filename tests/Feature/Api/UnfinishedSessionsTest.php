@@ -209,7 +209,8 @@ it('abandons idle sessions in batches with a constant number of queries per batc
         return $queries;
     };
 
-    expect($count(2))->toBe($count(8))->toBe(2);
+    // One id query for idle family rounds (none here), then one id query and one update per session batch.
+    expect($count(2))->toBe($count(8))->toBe(3);
 });
 
 it('runs the idle sweep hourly', function () {

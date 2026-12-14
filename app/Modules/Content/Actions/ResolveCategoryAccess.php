@@ -40,6 +40,29 @@ class ResolveCategoryAccess
         return $this->tree->isVisible($categoryId, $this->policy->memberAge($member));
     }
 
+    /**
+     * Every category the member may play (the same rule as canPlay()), keyed by id, with its
+     * top-level category id. No queries (cached tree and policy).
+     *
+     * @return array<int, int> category id => root id
+     */
+    public function playableRoots(FamilyMember $member): array
+    {
+        $age = $this->policy->memberAge($member);
+        $locked = array_flip($this->lockedRootIds($member));
+        $playable = [];
+
+        foreach ($this->tree->all() as $category) {
+            $root = $this->tree->rootOf($category->id);
+
+            if ($root !== null && ! isset($locked[$root->id]) && $this->tree->isVisible($category->id, $age)) {
+                $playable[(int) $category->id] = (int) $root->id;
+            }
+        }
+
+        return $playable;
+    }
+
     public function canPlay(FamilyMember $member, int $categoryId): bool
     {
         if (! $this->isVisible($member, $categoryId)) {

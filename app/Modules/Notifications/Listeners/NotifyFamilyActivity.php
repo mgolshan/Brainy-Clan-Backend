@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Cache;
  * `Cache::add` key), never to the finisher. Texts in each recipient's language ({@see PushLocale}):
  * "Sam finished a challenge!" / "Sam earned 10 points for the family." (no comparison or "your turn"
  * nudge, PLAN.md Mission). Push `data`: `{ "type": "family_activity", "member_id": …,
- * "session_id": … }`. Two queries: the family's members and their preferences.
+ * "session_id": … }`. Two queries: the family's members and their preferences. Never for a
+ * family-round session (docs/API.md "Family round").
  */
 class NotifyFamilyActivity implements ShouldQueue
 {
@@ -42,8 +43,21 @@ class NotifyFamilyActivity implements ShouldQueue
 
     public function __construct(private readonly SendMemberNotification $send) {}
 
+    /**
+     * A family-round session is not even queued.
+     */
+    public function shouldQueue(SessionCompleted $event): bool
+    {
+        return ! $event->isFamilyRound;
+    }
+
     public function handle(SessionCompleted $event): void
     {
+        if ($event->isFamilyRound) {
+            // A family round is played together on one device: nobody needs to be told.
+            return;
+        }
+
         $members = FamilyMember::query()
             ->with(['user', 'family'])
             ->where('family_id', $event->familyId)

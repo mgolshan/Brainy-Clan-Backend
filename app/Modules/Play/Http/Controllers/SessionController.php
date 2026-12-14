@@ -55,7 +55,7 @@ class SessionController
      * The member's most recent unfinished session (`active`, `failed` or `redemption`) with its
      * items, so the app can offer "Continue your game"; `data` is `null` when there is none.
      * Starting a new session abandons older unfinished ones, and sessions with no answer for 24
-     * hours are abandoned automatically.
+     * hours are abandoned automatically. Never a family-round session (see `GET /family-rounds/current`).
      *
      * @response array{data: array{session: SessionResource, items: list<SessionItemResource>}|null}
      */
@@ -69,7 +69,8 @@ class SessionController
     /**
      * A play session with its items.
      *
-     * Own sessions only.
+     * Own sessions only. A family-round session is 404 here (like every session endpoint): it is
+     * played through its round (`/family-rounds`).
      */
     public function show(Request $request, int $session): SessionPayload
     {
@@ -159,7 +160,7 @@ class SessionController
         $member = $this->currentMember($request);
 
         /** @var PlaySession $session */
-        $session = PlaySession::query()->where('member_id', $member->id)->findOrFail($sessionId);
+        $session = PlaySession::query()->where('member_id', $member->id)->outsideFamilyRounds()->findOrFail($sessionId);
         $session->setRelation('member', $member);
 
         return $session;

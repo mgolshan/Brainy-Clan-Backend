@@ -48,8 +48,17 @@ class PolicyResolver
         'shared_devices.auto_lock_minutes' => 5,
         'shared_devices.profile_token_hours' => 12,
         'shared_devices.max' => 3,
+        'family_round.max_players' => 6,
         'feature_flags' => [],
     ];
+
+    /** Family round ("Pass the tablet"): the turns each player may get. */
+    public const array FAMILY_ROUND_TURNS = [3, 5];
+
+    /** Family round: the fewest and the most players a round may have (`family_round.max_players` is kept inside). */
+    public const int FAMILY_ROUND_MIN_PLAYERS = 2;
+
+    public const int FAMILY_ROUND_MAX_PLAYERS = 6;
 
     /** Oldest age `adultMinAge()` looks at. */
     private const int MAX_AGE_SCANNED = 130;
@@ -133,6 +142,7 @@ class PolicyResolver
             'accessibility_defaults' => $this->accessibilityDefaults($band),
             'chat' => ['retention_days' => $this->chatRetentionDays($tier), 'modes_allowed' => $this->chatModesAllowed($tier)],
             'shared_devices' => ['auto_lock_minutes' => $this->sharedDeviceAutoLockMinutes(), 'max' => $this->maxSharedDevicesFor($tier)],
+            'family_round' => ['max_players' => $this->familyRoundMaxPlayers(), 'turns_per_player' => self::FAMILY_ROUND_TURNS],
             'feature_flags' => (object) $this->featureFlags($tier, $band?->code),
         ];
     }
@@ -448,6 +458,15 @@ class PolicyResolver
     public function profilePinSelfManaged(?AgeBand $band, string $tier): bool
     {
         return $this->isAdultBand($band) || $tier === Family::TIER_CLASSROOM;
+    }
+
+    /**
+     * Most players in a family round (global setting `family_round.max_players`, seeded 6), kept
+     * within 2–6 (docs/API.md "Family round").
+     */
+    public function familyRoundMaxPlayers(): int
+    {
+        return min(self::FAMILY_ROUND_MAX_PLAYERS, max(self::FAMILY_ROUND_MIN_PLAYERS, (int) $this->setting('family_round.max_players')));
     }
 
     public function inviteTtlDays(): int

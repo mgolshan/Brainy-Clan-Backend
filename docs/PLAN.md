@@ -302,7 +302,12 @@ as written there; if something must change, update `docs/API.md` first and note 
   - Safety: per-member PIN lockout (5 wrong → 5 min, 15 min, 60 min), per-device limit, back to the
     picker after `shared_devices.auto_lock_minutes` (5) idle or in the background, 12 h profile tokens,
     one member signed in per shared device at a time. Contract: API.md "Shared devices and profile PINs".
-  - Later idea (not built): a "Pass the tablet" family round on one device.
+  - **Family round ("Pass the tablet", 2026-12-13, Moe: "You can build it now"):** 2–6 players take turns
+    on one device, each answering easy multiple-choice questions at their own level; a family scoreboard at
+    the end; every player's points go to their own account (one hidden play session per player,
+    `mode: "family_round"`). Joining uses the same PIN rules as the picker (an adult admin starting it covers
+    family children; self-set PINs must be typed by their owner). No `family_activity` push. Contract: API.md
+    "Family round".
 
 ## Working rules
 
@@ -646,6 +651,9 @@ above, "Shared devices and profile PINs"). Contract: API.md "Shared devices and 
 - **Status (2026-12-12):** backend built (PINs and lockout, shared devices, picker, switch, teacher-PIN
   setup, device key on real sign-in, 12 h profile tokens, admin panel list + "Turn off"); clarifications in
   API.md "Built (2026-12-12)". Next: the app (picker, PIN pad, auto-lock) and Moe's device tests.
+- **Family round "Pass the tablet" (2026-12-13):** backend built (`/family-rounds`: start with the picker's PIN
+  rules, round-robin turns, one hidden `family_round` session per player, answers, abandon, current, hourly idle
+  abandon; Policy `family_round`); clarifications in API.md "Built (2026-12-13)". Next: the app screens.
 
 ## Open questions
 - **Answered by Moe (2026-10-22)** — see "Decisions (2026-10-22)" above: iPhone + iPad; Play

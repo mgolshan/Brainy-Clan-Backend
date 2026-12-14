@@ -5,6 +5,8 @@ namespace App\Modules\Play\Models;
 use App\Modules\Content\Models\Category;
 use App\Modules\Family\Models\FamilyMember;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,6 +20,8 @@ use Illuminate\Support\Carbon;
  * @property int $member_id
  * @property int $category_id
  * @property string $mode
+ * @property int|null $family_round_id family-round sessions: their round
+ * @property int|null $round_position family-round sessions: the player's place in the turn order (0-based)
  * @property int $target_points
  * @property int $blunder_cap
  * @property int $mistakes
@@ -28,14 +32,22 @@ use Illuminate\Support\Carbon;
  * @property Carbon $started_at
  * @property Carbon|null $completed_at
  * @property-read FamilyMember $member
+ * @property-read FamilyRound|null $round
+ * @property-read Collection<int, SessionItem> $items
  */
-#[Fillable(['family_id', 'member_id', 'category_id', 'mode', 'target_points', 'blunder_cap', 'mistakes', 'points', 'second_chances_used', 'redemption_failed', 'status', 'started_at', 'completed_at'])]
+#[Fillable(['family_id', 'member_id', 'category_id', 'mode', 'family_round_id', 'round_position', 'target_points', 'blunder_cap', 'mistakes', 'points', 'second_chances_used', 'redemption_failed', 'status', 'started_at', 'completed_at'])]
 class PlaySession extends Model
 {
     public const string MODE_NORMAL = 'normal';
 
     /** The short FTUE first game (docs/API.md "Warm-up game"): completed after its last answer. */
     public const string MODE_WARMUP = 'warmup';
+
+    /**
+     * A player's session in a family round (docs/API.md "Family round"): played only through the
+     * round, invisible to the normal play endpoints, completed after its last answer.
+     */
+    public const string MODE_FAMILY_ROUND = 'family_round';
 
     public const string STATUS_ACTIVE = 'active';
 
@@ -58,6 +70,8 @@ class PlaySession extends Model
     protected function casts(): array
     {
         return [
+            'family_round_id' => 'integer',
+            'round_position' => 'integer',
             'target_points' => 'integer',
             'blunder_cap' => 'integer',
             'mistakes' => 'integer',
@@ -101,9 +115,41 @@ class PlaySession extends Model
         return $this->hasMany(SecondChance::class);
     }
 
+    /**
+     * @return BelongsTo<FamilyRound, $this>
+     */
+    public function round(): BelongsTo
+    {
+        return $this->belongsTo(FamilyRound::class, 'family_round_id');
+    }
+
+    /**
+     * Sessions the normal play endpoints see: everything but family-round sessions (those are
+     * played through their round only).
+     *
+     * @param  Builder<PlaySession>  $query
+     */
+    public function scopeOutsideFamilyRounds(Builder $query): void
+    {
+        $query->where('mode', '!=', self::MODE_FAMILY_ROUND);
+    }
+
     public function isWarmup(): bool
     {
         return $this->mode === self::MODE_WARMUP;
+    }
+
+    public function isFamilyRound(): bool
+    {
+        return $this->mode === self::MODE_FAMILY_ROUND;
+    }
+
+    /**
+     * Warm-up and family-round sessions end after their last item, right or wrong, and never fail.
+     */
+    public function completesAfterLastItem(): bool
+    {
+        return $this->isWarmup() || $this->isFamilyRound();
     }
 
     public function isFinished(): bool
