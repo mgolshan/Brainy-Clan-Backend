@@ -60,9 +60,13 @@ family cheer each other on.
 What each tier unlocks today (server settings, `database/seeders/PolicySeeder.php`, editable in the
 admin under Policy → Settings & flags):
 
-| | Free | Family plan (paid) |
+Paid plans (PLAN.md B12): **Family** (6 members), **Big Clan** (12) and **Classroom** (37: 2 adults +
+35 students). All paid plans unlock the same features; they differ in size (and Big Clan / Classroom
+allow more family devices, Classroom adds chat modes).
+
+| | Free | Paid plans (Family, Big Clan, Classroom) |
 | --- | --- | --- |
-| Members | 2 (admin + 1) | 7 (admin + 6) |
+| Members | 2 (admin + 1) | Family 6, Big Clan 12, Classroom 37 |
 | Categories | first 3 top-level | all |
 | Active goals | 1 | unlimited |
 | Free second chances | 0 per day | 3 per member per day |
@@ -73,11 +77,13 @@ admin under Policy → Settings & flags):
 **Prices — decided by Moe 2026-10-24 (PLAN.md B10); in `config/billing.php` (website, `GET /api/v1/pricing`), not yet in any store, RevenueCat
 or Paddle:**
 
-| Plan (per family, up to 7 members) | USD | CAD | Trial |
+| Family plan (up to 6 members) | USD | CAD | Trial |
 | --- | --- | --- | --- |
 | Monthly | 6.99 | 8.99 | — |
 | 6 months | 29.99 | 39.99 | 7 days |
 | Annual (highlighted) | 49.99 | 64.99 | 7 days |
+
+Big Clan and Classroom prices: `config/billing.php` and backend README "RevenueCat" step 2.
 
 Launch offer "founding families": 50% off the first year (store offer codes / Paddle discount)
 **(planned)**. Prices live only in the stores, Paddle and RevenueCat offerings, never in the app.
@@ -569,7 +575,7 @@ Finance agent:
 
 | Item | Expected | Source |
 | --- | --- | --- |
-| Hetzner VPS (CX22/CPX21) + IPv4 | ≈ 6–10 CAD/month | DEPLOY.md |
+| Hetzner server, 8 GB RAM recommended, + IPv4 | see DEPLOYMENT_GUIDE §5 (prices changed in 2026) | DEPLOYMENT_GUIDE §2.2 |
 | Hetzner server backups (+20%) | ≈ 1–2 CAD/month | DEPLOY.md |
 | Hetzner Storage Box BX11 | ≈ 6 CAD/month | DEPLOY.md |
 | Domain brainyclan.com | ≈ 20 CAD/year | DEPLOY.md |
@@ -837,7 +843,7 @@ never publish `support@` as a link again.
 | **Forgot password** | Sign in → **Forgot password?** → enter the email → we send a link (valid 60 minutes; check spam; the newest link wins). Setting a new password signs you out on all devices. Children don't have passwords — use a sign-in code. |
 | **Delete my account / my child's account** | Profile → Privacy → **Delete account**. The family owner with other members deletes the whole family instead (or removes the members first). A child's account is deleted by the family admin removing the child in the Family tab. Without the app: `https://brainyclan.com/account/delete`. Deleting an account does **not** cancel a store subscription — cancel it in your App Store / Google Play account first. |
 | **Download my data** | Profile → Privacy → **Download my data** (once per hour). For a child's data, the parent writes to support (we handle it manually — escalate). |
-| **Subscription: manage, cancel, refund** | The Family plan is bought in the app through the **App Store or Google Play**; manage or cancel in your store account's subscription settings (renews automatically unless cancelled at least 24 h before the end of the period). Refunds for store purchases are decided by Apple / Google: Apple at reportaproblem.apple.com, Google in the Play Store order history. One purchase covers the whole family (up to 7 members). Didn't unlock? Open Family → Plan → **Restore purchases**; it can take up to ~30 seconds. **Web purchase (Paddle):** built but not launched; once live, web plans are managed in the Paddle customer portal (app: Subscription → Manage, or the link in Paddle's receipt) and refunds go through Paddle within 14 days (terms §6). |
+| **Subscription: manage, cancel, refund** | The Family plan is bought in the app through the **App Store or Google Play**; manage or cancel in your store account's subscription settings (renews automatically unless cancelled at least 24 h before the end of the period). Refunds for store purchases are decided by Apple / Google: Apple at reportaproblem.apple.com, Google in the Play Store order history. One purchase covers the whole family (Family plan up to 6 members, Big Clan 12, Classroom 37). Didn't unlock? Open Family → Plan → **Restore purchases**; it can take up to ~30 seconds. **Web purchase (Paddle):** built but not launched; once live, web plans are managed in the Paddle customer portal (app: Subscription → Manage, or the link in Paddle's receipt) and refunds go through Paddle within 14 days (terms §6). |
 | **What does the Family plan add?** | Up to 7 members (free: 2), all categories (free: 3), unlimited goals (free: 1), 3 free second chances per member per day, no ads, chat history kept 1 year (free: 7 days), special worlds. Prices: show what the store shows; do not quote planned prices. |
 | **Chat: who can see it, how long is it kept?** | Only your family's members — not other families and not our staff. Text and emoji only. Messages are deleted after **7 days** on the free plan and **1 year** on the Family plan; after a downgrade the shorter period applies. Parents can turn chat off for any member and delete any message. We cannot recover, read or send you chat messages. |
 | **Chat: how do I report a message? / Someone reported a message — what now? / Can you look at a reported message?** | Open the menu of another member's message in the chat (long-press) → **Report**. The report goes **only to the family's parents/admins** (a push "Sam reported a message in the family chat", without the message text) and the message shows as reported to them. It never comes to us: our staff cannot see chat messages or reports. The admin then deletes the message and/or turns chat off for that member (the member's settings in the family screen). Reporting the same message twice changes nothing; you cannot report your own message. Reports disappear with the message (deletion, the 7-day / 1-year retention, account deletion). A real safety concern about a child → M10 (escalate, never ask for the chat text). |
@@ -927,7 +933,7 @@ Use only these (or exact paraphrases). Each is true per the docs/code today:
 - Download your data or delete your account at any time in the app.
 - Every question is reviewed before it is published.
 - English and French. iPhone, iPad and Android.
-- Family plan: one subscription for the whole family (up to 7 members), all categories, unlimited
+- Family plan: one subscription for the whole family (up to 6 members; Big Clan 12), all categories, unlimited
   goals, no ads.
 
 ### 10.4 Banned claims
@@ -1052,7 +1058,9 @@ alert mails, `horizon:snapshot`, AdMob SSV rejection counts on the dashboard.
    `LEGAL_POSTAL_ADDRESS`, `LEGAL_PRIVACY_OFFICER`), then `LEGAL_DRAFT=false`; confirm the server
    location statement; refund policy (needed for Paddle); whether an external AI ops team may
    process support emails (add to the privacy policy's service providers).
-3. **Mascot:** approve or replace Ollie (and the Clan art).
+3. ~~**Mascot**~~ — answered 2026-10-22 (PLAN.md open questions): the Clan characters with Ollie the
+   owl as leader and app icon. The app icons are already rendered from `assets/brand/owl.svg`;
+   re-run `npm run brand:render` only if the owl art changes.
 4. **Production review account** (review family).
 5. Trademark search (CIPO, USPTO) for "Brainy Clan".
 6. Norton certificate on the dev PC (dev-only).
@@ -1061,7 +1069,7 @@ alert mails, `horizon:snapshot`, AdMob SSV rejection counts on the dashboard.
 ### 12.4 Launch checklist (in order)
 
 **Backend / website** (`docs/DEPLOY.md`)
-- [ ] Hetzner server (CX22 or ≥ 4 GB RAM, North-American location), firewall, SSH keys-only, Docker (§1–3)
+- [ ] Hetzner server (8 GB RAM recommended, DEPLOYMENT_GUIDE §2.2), firewall, SSH keys-only, Docker (§1–3)
 - [ ] DNS for `brainyclan.com`, `www`, `api` (A + AAAA); MX/SPF/DKIM/DMARC for mail (§4)
 - [ ] `.env.prod` filled (every `CHANGE_ME`), `APP_KEY` + `BACKUP_PASSPHRASE` copied to the password manager (§5)
 - [ ] First deploy, seeders `PolicySeeder`, `CategorySeeder`, `ChallengeTypeSeeder`, `ContentSeeder`, `WordPuzzleSeeder` (never `DatabaseSeeder`), admin user (§6)
@@ -1077,9 +1085,9 @@ alert mails, `horizon:snapshot`, AdMob SSV rejection counts on the dashboard.
 - [ ] App Store Connect app (bundle `app.brainyclan`, SKU `brainyclan-ios`), `ascAppId`/`appleTeamId` in `eas.json`
 - [ ] Play Console app; service-account JSON in EAS credentials
 - [ ] EAS env vars per environment; APNs key + FCM V1 in EAS credentials
-- [ ] Store products `brainyclan_family_monthly` / `brainyclan_family_6months` / `brainyclan_family_annual` + RevenueCat entitlement `family` + current offering (B10 prices when decided to launch)
+- [ ] 9 store products `brainyclan_{family|big_clan|classroom}_{monthly|6months|annual}` (same ids on both stores) + RevenueCat entitlements and offerings `family`, `big_clan`, `classroom` (`family` current); prices per README "RevenueCat" step 2
 - [ ] AdMob apps + rewarded units with SSV, UMP message published, blocking controls (G, sensitive categories)
-- [ ] Mascot approved; `npm run brand:render`; screenshots (iPhone 6.9", iPad 13", Play phone), en + fr
+- [ ] Mascot Ollie answered 2026-10-22 (icons rendered; `npm run brand:render` again only if the art changes); screenshots (iPhone 6.9", iPad 13", Play phone), en + fr
 - [ ] STORE.md §6/§7 (updated for family chat 2026-10-24) re-checked by the lawyer, then App Privacy, Data safety, IARC, Families declarations
 - [ ] Phone checklists done (§7)
 - [ ] iOS: build → TestFlight → submit [Moe] → phased release; Android: first AAB manually → internal → closed (≥ 12 testers × 14 days if a new personal account) → production staged rollout [Moe]
@@ -1096,14 +1104,14 @@ alert mails, `horizon:snapshot`, AdMob SSV rejection counts on the dashboard.
 | --- | --- |
 | **Age band** | `child` 0–12, `teen` 13–17, `adult` 18–64, `senior` 65+. Computed by the server from birth year/month; drives the policy. |
 | **Policy** | Rules for a signed-in member, computed by the server's `PolicyResolver` from age band + tier + settings: ads allowed, purchases allowed, email login allowed, difficulty range, limits, ad request flags, chat retention, default theme. The app only renders it. |
-| **Tier** | `free` or `family` (the paid Family plan). |
-| **Family plan** | The paid subscription for the whole family (up to 7 members), bought in-app via RevenueCat; web via Paddle (backend built, account pending). |
+| **Tier** | `free`, or a paid plan: `family`, `big_clan`, `classroom` (ranked in that order). |
+| **Family plan** | The smallest paid plan: up to 6 members (Big Clan 12, Classroom 37), bought in-app via RevenueCat; web via Paddle (backend built, account pending). |
 | **Family admin / owner** | Admins manage members, invites, codes, goals, chat switches; the owner (always an admin) created the family and is the only one who can delete it. |
 | **Invite code** | 8-character code (no 0/O/1/I), valid 7 days, single use, to join a family for the first time. |
 | **Sign-in code** | 8-character one-time code an admin issues for a member's new device; valid 15 minutes. How children sign in. |
 | **Worlds** | The 16 visual themes (keys `playful`, `sleek`, `modern`, `classic`, `jungle`, `space`, `neon`, `sea`, `dino`, `sticker`, `lofi`, `nature`, `midnight`, `castle`, `arctic`, `robot`); unlock types free / points / streak / family_plan. |
 | **Clan avatars** | 132 avatar keys: 22 species × kid/teen/mom/dad/grandma/grandpa (e.g. `tiger`, `tiger-grandma`). |
-| **Ollie** | The owl mascot / app icon (awaiting approval). |
+| **Ollie** | The owl mascot / app icon (answered 2026-10-22). |
 | **Brain games** | Server-generated `memory_match`, `pattern_sequence`, `nonogram`, `spot_difference` in the Brain Games category. |
 | **Level-up puzzles** | Server-generated `cross_math`, `maze`, `code_breaker`, each its own category (Cross Math, Mazes, Code Breaker) with four levels: Starter 1–3, Explorer 4–6, Expert 7–8 (age 8+), Master 9–10 (age 10+). |
 | **Play session** | One game in a category: reach `target_points` (default 10) before the **blunder cap** (default 30% → 3 mistakes). |

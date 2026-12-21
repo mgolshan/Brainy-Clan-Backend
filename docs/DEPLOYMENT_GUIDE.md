@@ -399,7 +399,7 @@ monitor on `https://brainyclan.com/`.
 | Google / Facebook / Apple sign-in | `GOOGLE_CLIENT_ID_WEB/_IOS/_ANDROID`, `FACEBOOK_CLIENT_ID/_SECRET`, `APPLE_CLIENT_IDS`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Apple yes (if Google/Facebook offered) | README sign-in sections |
 | RevenueCat | `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_API_KEY`, `REVENUECAT_ENTITLEMENT_FAMILY=family`, `REVENUECAT_ENTITLEMENT_BIG_CLAN=big_clan`, `REVENUECAT_ENTITLEMENT_CLASSROOM=classroom` (defaults; the old `REVENUECAT_ENTITLEMENT` still sets the Family one) | yes | README "RevenueCat" |
 | Expo push | `EXPO_ACCESS_TOKEN` (only with Enhanced push security) | optional | README "Expo push notifications" |
-| AdMob SSV | none (`ADMOB_SSV_KEYS_URL` optional) — point the ad units' SSV URL at `/api/v1/webhooks/admob-ssv` | — | README "AdMob rewarded ads" |
+| AdMob | `ADMOB_PUBLISHER_ID` (`pub-…`, for `/app-ads.txt`); SSV needs no key (`ADMOB_SSV_KEYS_URL` optional) — point the ad units' SSV URL at `/api/v1/webhooks/admob-ssv` | publisher id yes (app verification) | README "AdMob rewarded ads" |
 | Paddle | `PADDLE_ENVIRONMENT`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRICE_{FAMILY/BIG_CLAN/CLASSROOM}_{MONTHLY/SEMIANNUAL/ANNUAL}` (9 price ids; a tier without its 3 prices shows "coming soon"; the old `PADDLE_PRICE_MONTHLY/_SEMIANNUAL/_ANNUAL` still work as the Family prices), `PADDLE_HOSTED_CHECKOUT_URL` or `PADDLE_CLIENT_TOKEN`, `WEB_CHECKOUT_LINK_STOREFRONTS` (empty) | no — empty = "coming soon" | README "Web checkout (Paddle) — setup" |
 | AI generator | `ANTHROPIC_API_KEY` (+ optional `CONTENT_AI_*`) | optional | README "AI batch generator" |
 | Backups | `BACKUP_PASSPHRASE`, `BACKUP_RETENTION_DAYS`, `BACKUP_CRON`, `BACKUP_RCLONE_REMOTE`, `RCLONE_CONFIG_STORAGEBOX_*` | yes | DEPLOY.md §9 |
@@ -438,9 +438,10 @@ EAS environment variables per environment (app handbook §4; secret `SENTRY_AUTH
 3. **App Store Connect** app record: bundle `app.brainyclan`, SKU `brainyclan-ios`, primary language
    English (Canada or U.S.) + French. Put `ascAppId` and `appleTeamId` into `eas.json` →
    `submit.production.ios` (replace `REPLACE_WITH_…`).
-4. **Subscriptions:** `brainyclan_family_monthly`, `brainyclan_family_6months`,
-   `brainyclan_family_annual` in one group, attached in RevenueCat to entitlement `family`; the first
-   subscription is submitted with the app version. Paid Apps agreement, tax and banking done.
+4. **Subscriptions:** the 9 products `brainyclan_{family|big_clan|classroom}_{monthly|6months|annual}`
+   in **one** group (levels Classroom > Big Clan > Family), each tier attached in RevenueCat to its
+   own entitlement and offering (`family`, `big_clan`, `classroom`; backend README "RevenueCat"
+   step 2); the first subscriptions are submitted with the app version. Paid Apps agreement, tax and banking done.
    Apple Small Business Program (15 %) — apply.
 5. **Build and submit:** `npx eas-cli@latest build --platform ios --profile production` →
    `npx eas-cli@latest submit --platform ios --profile production --latest` → TestFlight (15–30 min
@@ -479,7 +480,8 @@ EAS environment variables per environment (app handbook §4; secret `SENTRY_AUTH
    chat); **target audience 6–8, 9–12, 13–15, 16–17, 18+** → Families Policy (AdMob certified, no
    ads to children, rated G); **Data safety** (STORE.md §7) incl. account deletion URL
    `https://brainyclan.com/account/delete`.
-7. **Play Billing products:** the same three subscription IDs, base plans + trials per B10, linked
+7. **Play Billing products:** 9 subscriptions with the same ids as the App Store, one base plan
+   each (monthly / 6 months / yearly), 7-day trial offers on the 6-month and annual ones, linked
    in RevenueCat (service credentials for RevenueCat per the app README).
 8. Tracks: **internal** (≤ 100 testers) → **closed** (waitlist families) → **production** with a
    **staged rollout** (20 % → 100 %) **[Moe]**.
@@ -620,8 +622,8 @@ and STORE.md §10. On launch day:
    §3.1 above.
 2. ~~`docs/DEPLOY.md` §8 UptimeRobot free + custom headers~~ — fixed 2026-10-24 (headers need a plan that supports them);
    custom headers are UptimeRobot Pro.
-3. `docs/DEPLOY.md` §11 now points here for costs; §1 and handbook §5.8: CX22 / ≈ €5 and the 15–35 CAD total predate the 2026
-   Hetzner prices; US locations offer only CPX/CCX (CPX11 €17.49, CPX21 €31.99, CCX13 €43.49).
+3. ~~`docs/DEPLOY.md` §1 and handbook §5.8 / §12.4: CX22 / ≥ 4 GB~~ — fixed 2026-12-21: they now say
+   8 GB RAM recommended and point to §2.2 and §5. `docs/DEPLOY.md` §11 (old cost table) points here for costs.
 4. ~~No `app-ads.txt` for AdMob~~ — built 2026-10-24 (`ADMOB_PUBLISHER_ID`).
 5. `google-services.json` / `android.googleServicesFile` still missing in the app (known, handbook
    §14.1 #4).

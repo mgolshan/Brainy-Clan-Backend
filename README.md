@@ -9,6 +9,8 @@ REST API and admin panel for **Brainy Clan**, a family learning and quiz mobile 
 
 Project rules and architecture notes for AI assistants and developers: [CLAUDE.md](CLAUDE.md).
 
+**Launching?** Start with [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) (every account, key and store step, in order).
+
 **Operations (deploys, monitoring, releases, support, content, marketing):** [docs/OPERATIONS_HANDBOOK.md](docs/OPERATIONS_HANDBOOK.md).
 
 **Production:** website `https://brainyclan.com`, API and admin `https://api.brainyclan.com`, support
@@ -434,8 +436,9 @@ In short, you end up with:
   Facebook Login", permissions `public_profile` + `email`, Android/iOS/Website platforms) with an
   **App ID** and an **App secret** (App settings → Basic → App secret → **Show**). While the app is in
   **Development** mode only people with a role on the app (App roles → Testers) can sign in; switch
-  it to **Live** when ready (Privacy policy URL, data deletion URL, category and icon are required;
-  `public_profile` and `email` need no App Review).
+  it to **Live** when ready (Privacy policy URL `https://brainyclan.com/privacy`, User data
+  deletion URL `https://brainyclan.com/account/delete` (the public account deletion page), category
+  and icon are required; `public_profile` and `email` need no App Review).
 
 ### Step 2 – which ID goes where
 
@@ -680,11 +683,12 @@ paid plans have the same features; only the member limits differ (tier settings,
      handles up- and downgrades (and never sells two plans at once). Set the **levels** from the
      top: level 1 = the three `classroom` products, level 2 = `big_clan`, level 3 = `family`
      (Apple: an upgrade is immediate and prorated, a downgrade starts at the next renewal).
-   - **Google Play Console:** one **subscription per tier** (`brainyclan_family`, `brainyclan_big_clan`,
-     `brainyclan_classroom`) with **3 base plans** each (monthly, 6 months, annual; trial offers on
-     the 6-month and annual base plans). RevenueCat names the products
-     `<subscription>:<base plan>`; use base plan ids `monthly`, `6months`, `annual`. The app passes
-     the old product when changing plan (Play's replacement mode).
+   - **Google Play Console:** **9 subscriptions** with the same ids as the App Store, each with
+     one base plan of its period (monthly, 6 months, yearly). Free trials are offers on the
+     6-month and annual base plans. RevenueCat names a Play product
+     `<subscription>:<base plan>`, e.g. `brainyclan_family_monthly:<base plan id>`; the app and the
+     server ignore the `:<base plan>` part. The app passes the old product when changing plan
+     (Play's replacement mode).
    - Then *Product catalog → Products → Import* in RevenueCat.
 3. **Entitlements — one per tier:** *Product catalog → Entitlements → New* with identifiers
    **`family`**, **`big_clan`** and **`classroom`** (the server's entitlement → tier map,
@@ -844,7 +848,7 @@ Then `docker compose exec app php artisan config:cache` (production) and restart
 
 ### Step 3 – test
 1. Sign in to the app (or seed data) as an adult family admin, open
-   http://localhost:8080/subscribe?tier=big_clan, pick a period and enter that email; the link arrives in Mailpit (http://localhost:8025).
+   http://localhost:8080/subscribe?tier=big_clan, pick a period and enter that email; the link arrives in Mailpit (http://localhost:8026).
 2. Open it → Paddle checkout. Sandbox test card **4242 4242 4242 4242**, any future date, CVC 100
    (3-D Secure test card 4000 0038 0000 0446). After paying you land on `/subscribe/thanks`.
 3. Admin → Billing → Webhook events shows `paddle` events `applied`; the family is on the Big Clan
@@ -868,8 +872,8 @@ Then `docker compose exec app php artisan config:cache` (production) and restart
 - [ ] Prices of all 3 tiers still equal to the App Store / Google Play / RevenueCat offerings and
       `config/billing.php`; `GET /api/v1/pricing` shows `available: true` for every tier you sell on the web.
 - [ ] RevenueCat: 3 entitlements, 3 offerings (`family` current), 9 products; App Store: one
-      subscription group with levels classroom > big_clan > family; Google Play: one subscription
-      per tier with 3 base plans.
+      subscription group with levels classroom > big_clan > family; Google Play: 9 subscriptions
+      (same ids as the App Store), one base plan each.
 
 ## Affiliate program — admin guide
 

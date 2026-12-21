@@ -18,8 +18,8 @@ Storage Box) are marked **(server)** and have not been run yet.
    content of `~/.ssh/id_ed25519.pub` under *Security → SSH keys*.
 3. **Add server**: location *Hillsboro (US-West)* or *Ashburn (US-East)* for North-American users
    (or Falkenstein/Helsinki — then update the privacy policy's "where data is stored"); image
-   **Ubuntu 24.04 LTS**; type **CX22** (2 vCPU, 4 GB RAM, 40 GB disk) or the current shared-vCPU
-   equivalent (in US locations the cheapest x86 type is CPX11/CPX21; pick ≥ 4 GB RAM); tick your SSH
+   **Ubuntu 24.04 LTS**; a type with **8 GB RAM** (recommended; 4 GB works but leaves no headroom).
+   Types per location: `docs/DEPLOYMENT_GUIDE.md` §2.2 (US locations sell only CPX/CCX); tick your SSH
    key; enable **Backups** (+20 %, whole-server snapshots, an extra safety net) and IPv6.
 4. Note the IPv4 and IPv6 addresses.
 
@@ -145,8 +145,11 @@ nano .env.prod
 - [ ] `LEGAL_SUPPORT_EMAIL` / `LEGAL_CONTACT_EMAIL` (`support@${CENTRAL_DOMAIN}`, shown on the website, the legal pages and the footer of every email)
 - [ ] `LEGAL_*` company details; `LEGAL_DRAFT=true` until the lawyer review is done
 - [ ] `SENTRY_LARAVEL_DSN` (section 10)
+- [ ] `HEALTH_DEEP_TOKEN` — `openssl rand -hex 32`; the uptime monitor's deep health check sends it (section 8). `OPS_ALERT_EMAIL` (default support@), `OPS_ALERT_WEBHOOK_URL` optional
 - [ ] Google / Facebook / Apple sign-in keys — README "Google and Facebook sign-in — setup" and "Sign in with Apple — setup"
-- [ ] `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_API_KEY`, `EXPO_ACCESS_TOKEN` — README "Subscriptions, rewarded ads and push — setup"
+- [ ] `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_API_KEY`, `EXPO_ACCESS_TOKEN` — README "Subscriptions, rewarded ads and push — setup". `REVENUECAT_ENTITLEMENT_FAMILY|BIG_CLAN|CLASSROOM` keep their defaults (`family`, `big_clan`, `classroom`)
+- [ ] `ADMOB_PUBLISHER_ID` (`pub-…`) — served in `https://${CENTRAL_DOMAIN}/app-ads.txt` for AdMob app verification
+- [ ] Paddle (optional at launch; empty = "coming soon"): `PADDLE_ENVIRONMENT=production`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, the 9 `PADDLE_PRICE_{FAMILY|BIG_CLAN|CLASSROOM}_{MONTHLY|SEMIANNUAL|ANNUAL}`, `PADDLE_HOSTED_CHECKOUT_URL` or `PADDLE_CLIENT_TOKEN`; `WEB_CHECKOUT_LINK_STOREFRONTS` stays empty — README "Web checkout (Paddle) — setup"
 - [ ] `ANTHROPIC_API_KEY` — README "AI batch generator" (optional in production)
 - [ ] `BACKUP_PASSPHRASE` + Storage Box `RCLONE_CONFIG_STORAGEBOX_*` (section 9). **Keep a copy of `BACKUP_PASSPHRASE` and `APP_KEY` in your password manager**: without them backups and encrypted columns (Apple tokens, **family chat messages**) cannot be restored.
   `APP_KEY` must be backed up **separately from the database backups** (never inside them): the chat is
