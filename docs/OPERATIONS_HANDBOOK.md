@@ -803,17 +803,31 @@ by AI and **always reviewed by a human before publishing** (same approval rule a
    related contents"), plus: mainstream facts only, no medical advice beyond everyday habits,
    911 for emergencies, no brands, "tu" and no inclusive writing in French. `ScriptValidator`
    rejects broken schema, wrong counts, banned words/brands/other emergency numbers, "vous",
-   inclusive writing, pictures asking for text, and scripts estimated outside the length window;
-   the model gets the problems back (up to 3 tries).
+   inclusive writing, pictures asking for text, family members described in words instead of cast
+   tokens, facial hair, and scripts estimated outside the length window; the model gets the
+   problems back (up to 3 tries). Each scene also lists its `characters` (cast ids).
 2. **Pictures**: Gemini (`image_model`, default `gemini-nano-banana-3`, 16:9, 1K) with one house
    style appended to every prompt (`ScriptPrompts::HOUSE_STYLE`: flat cartoon, soft colours, no
    text/letters/numbers/logos, no real people, nothing scary, plus the picture and people rules
-   below). Scene 1's picture is sent as a
-   reference for the others (same characters). Stored as WebP 1280×720 (~60–150 KB) plus a
-   480×270 thumbnail, on the `media` disk under content-hashed paths.
+   below). **Recurring cast**: one family in every lesson (Mia ~7, her little brother Leo ~4, Dad,
+   Mom, Grandma, Grandpa; same warm light-tan skin tone; Dad and Grandpa always clean-shaven).
+   Personas (description, outfits, personality) live in `database/data/lessons/cast.php`; each
+   has an approved reference sheet (front + three-quarter view) on Admin → Lessons → **Lesson
+   cast** (admins: **Regenerate sheet**, one paid picture; a new sheet changes every picture drawn
+   afterwards). Picture prompts name family members only as tokens (`[mia]`, `[dad:winter]`); the
+   generator replaces them with names, adds each persona's exact description and sends the sheets
+   of the scene's characters plus the previous scene's picture (continuity) as references (Nano
+   Banana accepts up to 14). Stored as WebP 1280×720 (~60–150 KB) plus a 480×270 thumbnail, on the
+   `media` disk under content-hashed paths.
 3. **Narration**: Gemini TTS (`tts_model`, default `gemini-3.8-flash-tts`, voice `Sulafat`
    "warm", the same voice for the whole lesson; delivery style sent as `speech_metadata`, never
-   read aloud). ffmpeg trims the silence and encodes MP3 mono 64 kbps; ffprobe measures the clip.
+   read aloud). To save the daily TTS quota (Tier 1: 100 requests a day), all missing captions of
+   a lesson language are read in **one request** with `<long pause>` markup between scenes, then
+   split at the N−1 longest silences (ffmpeg `silencedetect`); each part's length is checked
+   against its caption's share of the words, and if the split does not match, that language falls
+   back to one request per scene (`generation_meta.tts_batch_fallbacks`). So a lesson normally
+   costs 2 TTS requests. "Regenerate narration" of one scene still reads that scene alone. ffmpeg
+   trims the silence and encodes MP3 mono 64 kbps; ffprobe measures the clip.
 4. **Length check**: total per language (clips + 0.6 s pause per scene) must be within
    `lessons.generation.min_seconds`–`max_seconds` (30–180). Out of range → the script is rewritten
    with the measured length (up to `length_attempts` = 2), otherwise the lesson stays `draft` with
@@ -830,8 +844,16 @@ Progress, errors, model ids, prompt version and call/token counts are in the les
   `docker compose exec app php artisan lessons:generate --all` (or `--brief=penguins
   --brief=magnets`). `--only=script|pictures|audio` runs one step, `--force` redoes the chosen
   steps (not for published lessons), `--queue` hands the lessons to Horizon, `--dry-run` shows
-  what would run. Rerunning never duplicates a lesson (matched by slug) and only pays for
-  missing parts.
+  what would run, `--wait-for-quota` sleeps through a Gemini quota error until the reset time
+  Gemini gives (at least 5 min, at most 24 h, at most 3 waits per lesson) and then continues, so
+  a long run finishes unattended. Rerunning never duplicates a lesson (matched by slug) and only
+  pays for missing parts.
+- Existing lessons to the cast: `php artisan lessons:cast-retag --lesson=slug` (or `--all`)
+  asks Claude (`retag_model`, default `claude-sonnet-5-6`) to tag each scene's characters and
+  rewrite its picture prompt with cast tokens; captions and questions never change
+  (`--allow-additions` lets it add a family member to a picture where the caption allows,
+  `--dry-run` shows the result). The old prompts are kept in `generation_meta.cast_retag`.
+  Pictures are not redrawn by it.
 - Lesson edit page: per scene **Regenerate picture** (from the saved picture prompt) and
   **Regenerate narration** (en, fr or both, from the saved caption); per lesson **Regenerate all
   narration**, **Resume generation**, **Approve AI questions** (human reviewer only: publishes
@@ -855,9 +877,10 @@ questions and publish the lesson (**Publish** does both at once).
 religious or cult ideology or symbols (no places of worship, prayer, religious symbols, movement
 flags); people look natural in ordinary modern clothes; no hijab, veil, turban or other religious
 head coverings (winter hats, sun hats, bike helmets are fine); no ethnic or traditional costumes;
-men clean-shaven or with short stubble, no big beards; friendly, natural faces (no aggressive
+men always clean-shaven (no beard, no stubble, no moustache); friendly, natural faces (no aggressive
 expressions unless the scene calls for it); nothing about sexuality or LGBTQ+; members of one
-family share the same ethnicity and skin tone. The house style tells the image model these rules
+family share the same ethnicity and skin tone, and family members are always the recurring cast
+(same face, skin tone and clothes as their reference sheet). The house style tells the image model these rules
 and `ScriptValidator` rejects picture prompts that name them; a picture that still breaks one is
 regenerated (edit its prompt first) before publishing.
 
@@ -867,7 +890,8 @@ lesson costs roughly: script ~$0.10 (Opus, 1–2 calls; the 30 starter scripts c
 total), pictures 5–8 × ~$0.034, narration 10–16 clips × under a cent, so about $0.35–0.50 per
 lesson. A 429 on a per-minute limit is waited out
 (Gemini's retry delay, at most 4 times per call); a daily or zero quota stops the lesson with
-"Gemini quota reached": resume it later. Requires `ffmpeg` in the PHP image (docker/php/Dockerfile,
+"Gemini quota reached": resume it later, or run the command with `--wait-for-quota`. Tier 1
+TTS allows 100 requests a day: with batch narration that is about 50 lessons (2 requests each). Requires `ffmpeg` in the PHP image (docker/php/Dockerfile,
 docker/prod/Dockerfile).
 
 ---

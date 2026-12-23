@@ -9,7 +9,9 @@ namespace App\Modules\Lessons\Generation;
  */
 class ScriptPrompts
 {
-    public const string PROMPT_VERSION = 'lessons-2026-12-23.1';
+    public function __construct(private readonly LessonCast $cast = new LessonCast) {}
+
+    public const string PROMPT_VERSION = 'lessons-2026-12-23.3';
 
     /** The owner's content rules, verbatim. */
     public const string OWNER_RULES = 'No woke culture, No hate, No brain washing, No political or cultural bias, No misinformation, No sexual contents, No trangender or LGBTQ+ related contents';
@@ -18,7 +20,7 @@ class ScriptPrompts
     public const string HOUSE_STYLE = <<<'TXT'
         Art style: friendly flat cartoon illustration for a children's learning app. Soft, warm pastel colours, simple rounded shapes, clean smooth outlines, gentle even lighting, a calm uncluttered background, ordinary everyday setting. Wide 16:9 landscape picture, main subject clearly visible near the centre.
         Strict rules: absolutely no text of any kind - no letters, no words, no numbers, no digits, no captions, no labels, no signs with writing, no speech bubbles, no logos, no brands, no watermarks; books, screens, signs, packages, clocks and envelopes are blank. No real or famous people. Cartoon people have friendly simple faces, natural poses and hands with five fingers. Nothing scary, violent, gory, dangerous-looking or sad; nothing sexual.
-        People and clothes: people look natural and wear ordinary modern casual clothes (t-shirts, sweaters, hoodies, jeans, shorts, skirts, dresses, jackets); no religious symbols, no religious, cultural or ideological symbols or flags, no religious or traditional/ethnic clothing or costumes, no head coverings except weather or safety gear like winter hats, sun hats and bike helmets; adult men are clean-shaven or have short trimmed stubble, never big beards; friendly, natural, relaxed expressions, never angry or aggressive faces unless the scene clearly calls for it; all members of one family share the same ethnicity and skin tone.
+        People and clothes: people look natural and wear ordinary modern casual clothes (t-shirts, sweaters, hoodies, jeans, shorts, skirts, dresses, jackets); no religious symbols, no religious, cultural or ideological symbols or flags, no religious or traditional/ethnic clothing or costumes, no head coverings except weather or safety gear like winter hats, sun hats and bike helmets; adult men are always clean-shaven with a smooth face - no beard, no stubble, no moustache; friendly, natural, relaxed expressions, never angry or aggressive faces unless the scene clearly calls for it; all members of one family share the same ethnicity and skin tone.
         TXT;
 
     public function instructions(): string
@@ -43,7 +45,11 @@ class ScriptPrompts
 
             Languages: write everything in English AND in Canadian French (fr-CA). The French is a natural Canadian French version, not a word-for-word translation: Canadian vocabulary and spelling (e.g. "courriel", "magasiner", "dîner" for lunch, "souper" for dinner, "déjeuner" for breakfast, "brosse à dents", "dentifrice", "trottoir", "fin de semaine"), the learner is addressed with "tu" (never "vous"), also in commands and when the family acts together ("trouve", "choisis", "exerce-toi", or "on" / "ensemble"; never "trouvez" or "choisissez"), and no inclusive writing (no "·e", "(e)", "iel" or "celleux"; use the usual masculine generic or neutral wording). Both languages say exactly the same facts.
 
-            Pictures: each scene has a picture prompt for an image model (written in English). Describe one clear, simple scene: who is there, what they do, where, the main objects. The picture must teach the caption's idea visually. Recurring characters keep exactly the same description in every prompt (e.g. "a cheerful girl of about seven with curly dark hair in a yellow T-shirt"). Never ask for text, letters, numbers, labels, signs, logos or speech bubbles; things that usually carry text (books, clocks, signs, screens, envelopes, packages, coins) are described as blank or plain. No real people, no brands. Keep it ordinary and everyday. People look natural in ordinary modern casual clothes (t-shirts, sweaters, jeans, dresses); never religious or traditional/ethnic clothing, head coverings (hijab, veil, turban and the like; winter hats, sun hats and bike helmets are fine), religious places or symbols; adult men are clean-shaven or have short stubble; faces are friendly and natural (not angry unless the scene needs it); a parent and child of one family share the same ethnicity and skin tone (describe them that way, e.g. "a mother and her son, both with light skin and brown hair"). Do not mention art style (it is added automatically).
+            Recurring cast: the lessons follow one family. Any family member in a picture is ALWAYS one of these cast members, written in the picture prompt as its token in square brackets, e.g. "[mia] and [dad] walk hand in hand on a sunny sidewalk". Add an outfit after a colon only when the scene needs one, e.g. "[mia:pajamas] yawns in bed" or "[leo:winter] builds a snowman". The code adds each cast member's exact look; never describe a cast member's hair, skin, face, age or clothes yourself, and never write words like girl, boy, father, mother, dad, mom, parent, brother, sister, grandma, grandpa or family for them: use the token. List the ids of every cast member in the picture in the scene's "characters" (e.g. ["mia", "dad"]; [] when there is none). Use only the cast members the story needs (Mia is the usual heroine; bring in Leo, Mom, Grandma or Grandpa where it fits naturally). People outside the family (a dentist, a teacher, a firefighter, a crossing guard, a friend) are described briefly and generically in the prompt, never with a token, under the same people rules.
+            Cast:
+            {$this->cast->scriptBlock()}
+
+            Pictures: each scene has a picture prompt for an image model (written in English). Describe one clear, simple scene: who is there (cast tokens), what they do, where, the main objects. The picture must teach the caption's idea visually. Never ask for text, letters, numbers, labels, signs, logos or speech bubbles; things that usually carry text (books, clocks, signs, screens, envelopes, packages, coins) are described as blank or plain. No real people, no brands. Keep it ordinary and everyday. People outside the family look natural in ordinary modern casual clothes or a plain work uniform; never religious or traditional/ethnic clothing, head coverings (hijab, veil, turban and the like; winter hats, sun hats and bike helmets are fine), religious places or symbols; adult men are always clean-shaven (no beard, no stubble, no moustache); faces are friendly and natural (not angry unless the scene needs it). Do not mention art style (it is added automatically).
             Alt text (en and fr): one short sentence describing the picture for screen readers.
             Motion: a slow camera move for the scene: zoom_in, zoom_out, pan_left, pan_right or still; vary them.
 
@@ -89,10 +95,64 @@ class ScriptPrompts
     }
 
     /**
-     * The full prompt sent to the image model for one scene.
+     * The full prompt sent to the image model for one scene: the scene (cast tokens turned into
+     * names), what each attached reference picture is, the cast members' exact descriptions and
+     * the house style. References are attached in this order: one sheet per cast member that has
+     * one (`$withSheets`, in the order of `$characters`), then the previous scene when
+     * `$withPrevious`.
+     *
+     * @param  list<string>  $characters  cast ids in the scene
+     * @param  list<string>  $withSheets  the cast ids whose reference sheet is attached
      */
-    public function picturePrompt(string $scenePrompt): string
+    public function picturePrompt(string $scenePrompt, array $characters = [], array $withSheets = [], bool $withPrevious = false): string
     {
-        return trim($scenePrompt)."\n\n".self::HOUSE_STYLE;
+        $parts = [trim($this->cast->expand($scenePrompt))];
+        $references = [];
+        $number = 1;
+
+        foreach ($withSheets as $id) {
+            $references[] = "Picture {$number}: the character sheet of {$this->cast->name($id)}. Draw {$this->cast->name($id)} with exactly this face, hair, skin tone, body and proportions (the outfit may change as described below). Do not copy the sheet's layout or plain background.";
+            $number++;
+        }
+
+        if ($withPrevious) {
+            $references[] = "Picture {$number}: the previous picture of this same story. Keep the same art style and the same look of any place or object that appears again, but compose a new picture for this scene.";
+        }
+
+        if ($references !== []) {
+            $parts[] = "Draw ONE new illustration of the scene above. The attached pictures are references only:\n".implode("\n", $references);
+        }
+
+        if ($characters !== []) {
+            $parts[] = "Characters in this scene (draw each one exactly like this, every time):\n".$this->cast->describe($characters, $scenePrompt)."\n".$this->cast->familyNote();
+        } elseif ($withPrevious) {
+            $parts[] = 'No family members are in this scene: do not copy any person from the previous picture; draw only the people the scene above describes (none if it describes none).';
+        }
+
+        $parts[] = self::HOUSE_STYLE;
+
+        return implode("\n\n", $parts);
+    }
+
+    /**
+     * The prompt of a persona's reference character sheet.
+     */
+    public function sheetPrompt(string $id, int $referenceCount = 0): string
+    {
+        $persona = $this->cast->persona($id);
+        $name = $persona['name']['en'];
+        $lines = [
+            "Character reference sheet of {$name} ({$persona['role']['en']}) for a children's cartoon series: the same character shown twice side by side, full body from head to shoes, standing in a relaxed natural pose with a friendly smile - on the left a front view, on the right a three-quarter view. Plain light neutral background, soft even light, no props, no scenery, nothing else in the picture.",
+            "{$name}: {$persona['look']}; wearing {$persona['outfits']['default']}. Personality: {$persona['personality']}.",
+            $this->cast->familyNote(),
+        ];
+
+        if ($referenceCount > 0) {
+            $lines[] = 'The attached picture(s) show members of the same family (or this character) in the series\' art style: match that art style exactly, and make '.$name.' clearly belong to the same family - the same ethnicity and the same skin tone. Use only the character(s) as reference, not the composition or background.';
+        }
+
+        $lines[] = self::HOUSE_STYLE;
+
+        return implode("\n\n", $lines);
     }
 }

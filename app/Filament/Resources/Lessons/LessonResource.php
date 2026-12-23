@@ -12,6 +12,7 @@ use App\Modules\Content\Models\ContentItem;
 use App\Modules\Lessons\Actions\ApproveLessonQuestions;
 use App\Modules\Lessons\Actions\ChangeLessonStatus;
 use App\Modules\Lessons\Actions\PublishLessonWithQuestions;
+use App\Modules\Lessons\Generation\LessonCast;
 use App\Modules\Lessons\Models\Lesson;
 use App\Modules\Lessons\Models\LessonCategory;
 use App\Modules\Lessons\Models\LessonScene;
@@ -123,7 +124,11 @@ class LessonResource extends Resource
                             ]),
                             TextInput::make('image_alt.en')->label('Alt text (English)')->maxLength(200),
                             TextInput::make('image_alt.fr')->label('Alt text (French)')->maxLength(200),
-                            Textarea::make('image_prompt')->label('Picture prompt')->rows(2)->maxLength(2000),
+                            Textarea::make('image_prompt')->label('Picture prompt')->rows(2)->maxLength(2000)
+                                ->helperText('Family members only as cast tokens, e.g. [mia] or [dad:winter] (Lessons → Lesson cast).'),
+                            Select::make('characters')->label('Cast in the picture')->multiple()
+                                ->options(fn (): array => collect(app(LessonCast::class)->personas())->mapWithKeys(fn (array $persona, string $id): array => [$id => $persona['name']['en']])->all())
+                                ->helperText('Their reference sheets are sent with "Regenerate picture".'),
                             Select::make('motion')->options(self::MOTION_LABELS)->default('still')->required(),
                         ]),
                         Grid::make(2)->schema([

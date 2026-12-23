@@ -169,13 +169,26 @@ as written there; if something must change, update `docs/API.md` first and note 
   - no hijab, veil, turban or other religious head coverings (weather/safety gear such as winter
     hats, sun hats and bike helmets is fine);
   - no ethnic or traditional costumes;
-  - adult men are clean-shaven or have short trimmed stubble; no big beards;
+  - adult men are ALWAYS clean-shaven with a smooth face: no beard, no stubble, no moustache, in
+    every picture (Moe 2026-12-23: "being beardless has to be consistent");
   - friendly, natural faces; no aggressive or angry expressions unless the scene calls for it;
   - nothing about sexuality or LGBTQ+ (no rainbow/pride symbols, no couples as a message);
   - members of one family in a picture share the same ethnicity and skin tone (no parent of one
     ethnicity with a child of another).
+  - **recurring cast (2026-12-23, Moe: "Let's make sure you added a persona definition for each
+    possible character. And maybe with a base picture of each."):** lesson pictures show one family,
+    the same in every lesson: Mia (girl ~7, the heroine), Leo (her little brother ~4), Dad, Mom,
+    Grandma and Grandpa, all with the same warm light-tan skin tone, dark brown hair, ordinary modern
+    clothes, friendly faces; Dad and Grandpa clean-shaven. Each persona has a precise description
+    and outfits in `database/data/lessons/cast.php` and an approved reference sheet (front and
+    three-quarter view; table `lesson_cast_members`, Admin → Lessons → Lesson cast). Picture
+    prompts name family members only as tokens (`[mia]`, `[dad:winter]`); the generator injects
+    the descriptions and sends the sheets of the scene's characters (plus the previous scene) with
+    every picture request. People outside the family (dentist, teacher, crossing guard, friend)
+    are described generically under the same rules.
   Enforced in the lesson generator's picture house style and script prompt
-  (`ScriptPrompts`), the picture-prompt word check (`ScriptValidator`), the review checklists
+  (`ScriptPrompts`), the cast (`LessonCast`), the picture-prompt word check (`ScriptValidator`:
+  rules above, family members only as cast tokens, no facial hair), the review checklists
   (handbook §8.6, §10.2) and both repos' CLAUDE.md "Content rules".
 - **Partner (affiliate) instructions (2026-10-24, Moe: "add instructions for affiliate
   marketers too"):** a public `https://brainyclan.com/partners` page (en/fr, website style, no

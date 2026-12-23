@@ -21,21 +21,25 @@ use RuntimeException;
  */
 class GeminiClient
 {
+    /** Reference pictures accepted in one image request (Nano Banana: up to 14). */
+    public const int MAX_REFERENCES = 14;
+
     public static function isConfigured(): bool
     {
         return filled(config('ai.providers.gemini.key'));
     }
 
     /**
-     * @param  string|null  $referencePng  optional reference picture (same characters and style)
+     * @param  list<string>|string|null  $references  reference pictures (PNG, JPEG or WebP bytes), in
+     *                                                the order the prompt names them (up to 14)
      * @return array{bytes: string, mime: string, usage: array<string, int>}
      */
-    public function picture(string $prompt, ?string $referencePng = null): array
+    public function picture(string $prompt, array|string|null $references = null): array
     {
         $input = [['type' => 'text', 'text' => $prompt]];
 
-        if ($referencePng !== null) {
-            $input[] = ['type' => 'image', 'mime_type' => 'image/png', 'data' => base64_encode($referencePng)];
+        foreach (array_slice(array_values(array_filter((array) $references, fn ($bytes) => is_string($bytes) && $bytes !== '')), 0, self::MAX_REFERENCES) as $bytes) {
+            $input[] = ['type' => 'image', 'mime_type' => self::imageMime($bytes), 'data' => base64_encode($bytes)];
         }
 
         $data = $this->post([
@@ -118,12 +122,18 @@ class GeminiClient
             $message = $this->errorMessage($response);
             $maxWaits = (int) config('lessons.generation.rate_limit_waits', 4);
 
-            if ($waits >= $maxWaits || preg_match('/per[ _]day|limit: 0\b/i', $message) === 1) {
-                throw new GeminiQuotaException('Gemini quota reached (429): '.$message);
+            $daily = preg_match('/per[ _]?day|daily|limit: 0\b/i', $message.' '.$response->body()) === 1;
+
+            if ($waits >= $maxWaits || $daily) {
+                throw new GeminiQuotaException('Gemini quota reached (429): '.$message, self::suggestedRetrySeconds($response), $daily);
             }
 
             $waits++;
             Sleep::for($this->retryDelaySeconds($response, $waits))->seconds();
+        }
+
+        if ($response->status() === 402) {
+            throw new GeminiQuotaException('Gemini prepaid credits are used up (402): '.$this->errorMessage($response), billing: true);
         }
 
         if ($response->failed()) {
@@ -139,6 +149,15 @@ class GeminiClient
         return $data;
     }
 
+    public static function imageMime(string $bytes): string
+    {
+        return match (true) {
+            str_starts_with($bytes, "\xFF\xD8") => 'image/jpeg',
+            str_starts_with($bytes, 'RIFF') && substr($bytes, 8, 4) === 'WEBP' => 'image/webp',
+            default => 'image/png',
+        };
+    }
+
     private function client(int $timeout): PendingRequest
     {
         return Http::baseUrl(rtrim((string) config('lessons.generation.gemini_url'), '/'))
@@ -149,6 +168,29 @@ class GeminiClient
             ->timeout($timeout)
             ->retry(2, 3000, fn ($exception) => $exception instanceof ConnectionException
                 || ($exception instanceof RequestException && in_array($exception->response->status(), [500, 502, 503, 504], true)), throw: false);
+    }
+
+    /**
+     * Gemini's own suggested wait in seconds (RetryInfo `retryDelay` such as "41525s", or "retry in
+     * 11h32m5.2s" / "retry in 37.5s" in the message), uncapped; null when it gave none.
+     */
+    public static function suggestedRetrySeconds(Response $response): ?int
+    {
+        foreach ((array) $response->json('error.details', []) as $detail) {
+            if (is_array($detail) && is_string($detail['retryDelay'] ?? null) && preg_match('/^(\d+(?:\.\d+)?)s$/', $detail['retryDelay'], $m) === 1) {
+                return (int) ceil((float) $m[1]);
+            }
+        }
+
+        $message = (string) $response->json('error.message', '');
+
+        if (preg_match('/retry in ((?:\d+h)?(?:\d+m)?(?:\d+(?:\.\d+)?s)?)/i', $message, $m) === 1 && $m[1] !== '') {
+            preg_match('/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/', $m[1], $parts);
+
+            return (int) ceil(((int) ($parts[1] ?? 0)) * 3600 + ((int) ($parts[2] ?? 0)) * 60 + (float) ($parts[3] ?? 0));
+        }
+
+        return null;
     }
 
     /**

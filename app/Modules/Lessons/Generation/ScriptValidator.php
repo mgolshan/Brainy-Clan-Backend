@@ -12,7 +12,7 @@ use App\Modules\Lessons\Models\LessonScene;
  *
  * Normalized script:
  * {title: {en, fr}, summary: {en, fr},
- *  scenes: [{caption: {en, fr}, alt: {en, fr}, picture_prompt, motion}],
+ *  scenes: [{caption: {en, fr}, alt: {en, fr}, picture_prompt, characters: [cast ids], motion}],
  *  questions: [{question: {en, fr}, choices: {en: [4], fr: [4]}, correct: a-d, explanation: {en, fr}, taught_in_scene}]}
  */
 class ScriptValidator
@@ -61,14 +61,93 @@ class ScriptValidator
         '/\b(gods?|goddess\w*|deity|deities|jesus|christ|buddha\w*|allah|holy|sacred|spiritual\w*|worship\w*|(?:pray|prays|prayed|praying|prayers?)\b(?!\s+mantis)|temples?|shrines?|chapels?|cathedral\w*|monaster\w*|crucifix\w*|rosar(?:y|ies)|monks?|nuns?|priests?|imams?|rabbis?|pastors?|halos?|angels?|cults?|occult\w*|pentagrams?|star of david|menorah\w*|minarets?|crescent moon and star|(?<!\bto |\byou |\bwe |\bthey |\bthen |\bcan |\band |\bnot |\bnever |\balways |\bbefore )(?:cross|crosses)\b(?!\s*[-.,!?]|\s*$|\s+(?:the|a|an|at|over|safely|carefully|slowly|together|with|while|when|where|here|there|now|road|roads|street|streets|bridge|river|to|from|into)\b))\b/iu' => 'religious, cult or ideological content (pictures show none)',
         '/\b(hijabs?|niqabs?|burqas?|burkas?|chadors?|veils?|veiled|headscar(?:f|ves)|head ?scar(?:f|ves)|turbans?|kippahs?|yarmulkes?|keffiyeh\w*|habit and veil)\b/iu' => 'religious or cultural head covering (only weather or safety gear such as winter hats and bike helmets)',
         '/\b(ethnic|tribal|traditional (?:dress|dresses|clothes|clothing|costumes?|outfits?|robes?|garments?|attire)|national costumes?|folk costumes?|saris?|kimonos?|dashikis?|kaftans?|caftans?|thobes?|dishdashas?)\b/iu' => 'ethnic or traditional clothing (people wear ordinary modern clothes)',
-        '/\b((?:big|long|bushy|full|thick|large|huge)\s+beards?|bearded)\b/iu' => 'big beard (men are clean-shaven or have short stubble)',
         '/\b(aggressive\w*|furious|menacing|snarl\w*|scowl\w*)\b/iu' => 'aggressive face (friendly, natural expressions)',
         '/\b(pride (?:flags?|parades?|marches?)|rainbow flags?|same-sex|couple kissing)\b/iu' => 'sexuality or LGBTQ+ symbol',
         '/\b(mixed-?race|interracial|biracial|multiracial)\b/iu' => 'mixed-ethnicity family (one family shares the same ethnicity and skin tone)',
     ];
 
+    /**
+     * Family words: a family member is always a cast token ([mia], [dad], ...), never described in
+     * words, so the code can add the persona's exact look and reference sheet.
+     */
+    private const string FAMILY_WORDS = '/\b(fathers?|dads?|daddy|mothers?|moms?|mommy|mums?|mummy|parents?|grandmas?|grandmothers?|grandpas?|grandfathers?|grann(?:y|ies)|grandparents?|brothers?|sisters?|siblings?|daughters?|sons|family|families)\b/iu';
+
+    /** A cast member's name typed without its token brackets. */
+    private const string BARE_CAST_NAMES = '/(?<!\[)\b(mia|leo)\b(?![:\]])/iu';
+
+    /** Free-typed look of the series heroine (curly-haired girl) instead of the [mia] token. */
+    private const string HEROINE_LOOK = '/\bgirl\b[^.]{0,60}\bcurly\b|\bcurly\b[^.]{0,40}\bgirl\b/iu';
+
+    /** Facial hair (men are always clean-shaven); allowed only negated ("no beard", "clean-shaven"). */
+    private const string FACIAL_HAIR = '/\b(beards?|bearded|stubble|stubbly|moustaches?|mustaches?|goatees?|sideburns)\b/iu';
+
     /** Picture prompts that ask for writing in the picture. */
     private const string PICTURE_TEXT = '/(["“”«»]|\b(says|saying|written|writing|labell?ed|labels?|captions?|logos?|brand\w*|letters? [A-Z]\b|numbers? \d|digits?)\b)/u';
+
+    public function __construct(private readonly LessonCast $cast = new LessonCast) {}
+
+    /**
+     * Cast and people problems of one picture prompt: unknown or unlisted cast tokens, family
+     * members described in words instead of tokens, facial hair.
+     *
+     * @param  list<string>  $characters
+     * @return list<string>
+     */
+    public function castProblems(string $prompt, array $characters): array
+    {
+        $problems = $this->cast->tokenProblems($prompt, $characters);
+        $plain = (string) preg_replace(LessonCast::TOKEN, ' ', $prompt);
+
+        if (preg_match(self::FAMILY_WORDS, $plain, $match) === 1) {
+            $problems[] = "describes a family member in words (\"{$match[0]}\"); family members are always cast tokens such as [dad] or [grandma]";
+        }
+
+        if (preg_match(self::BARE_CAST_NAMES, $plain, $match) === 1) {
+            $problems[] = "names a cast member without its token (\"{$match[0]}\"); write [".strtolower($match[0]).']';
+        }
+
+        if (preg_match(self::HEROINE_LOOK, $plain, $match) === 1) {
+            $problems[] = "describes the heroine's look (\"{$match[0]}\"); write [mia] and let the code add her look";
+        }
+
+        if (preg_match_all(self::FACIAL_HAIR, $plain, $matches, PREG_OFFSET_CAPTURE) > 0) {
+            foreach ($matches[0] as [$word, $offset]) {
+                $before = mb_strtolower(substr($plain, max(0, $offset - 40), min(40, $offset)));
+
+                if (preg_match('/\b(no|without|clean-shaven|clean shaven)\b[^.]*$/u', $before) !== 1) {
+                    $problems[] = "mentions facial hair (\"{$word}\"); men are always clean-shaven";
+
+                    break;
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * Every rule a picture prompt must meet on its own (the picture and people rules, no text in
+     * the picture, the banned words, the cast rules), e.g. for a prompt rewritten outside a script.
+     *
+     * @param  list<string>  $characters
+     * @return list<string>
+     */
+    public function picturePromptProblems(string $prompt, array $characters): array
+    {
+        $problems = $this->castProblems($prompt, $characters);
+
+        if (preg_match(self::PICTURE_TEXT, $prompt, $match) === 1) {
+            $problems[] = "asks for writing in the picture (\"{$match[0]}\")";
+        }
+
+        foreach ([...self::BANNED, ...self::PICTURE_BANNED] as $pattern => $reason) {
+            if (preg_match($pattern, $prompt, $match) === 1) {
+                $problems[] = "not allowed - {$reason} (\"{$match[0]}\")";
+            }
+        }
+
+        return $problems;
+    }
 
     /**
      * @return array{script: array<string, mixed>|null, errors: list<string>}
@@ -95,6 +174,12 @@ class ScriptValidator
 
         if ($errors === []) {
             $errors = $this->contentErrors($script);
+
+            foreach ($scenes as $index => $scene) {
+                foreach ($this->castProblems($scene['picture_prompt'], $scene['characters']) as $problem) {
+                    $errors[] = 'Scene '.($index + 1)." picture_prompt: {$problem}.";
+                }
+            }
         }
 
         return ['script' => $errors === [] ? $script : null, 'errors' => array_values(array_unique($errors))];
@@ -169,7 +254,7 @@ class ScriptValidator
 
     /**
      * @param  list<string>  $errors
-     * @return list<array{caption: array{en: string, fr: string}, alt: array{en: string, fr: string}, picture_prompt: string, motion: string}>
+     * @return list<array{caption: array{en: string, fr: string}, alt: array{en: string, fr: string}, picture_prompt: string, characters: list<string>, motion: string}>
      */
     private function scenes(mixed $value, int $min, int $max, array &$errors): array
     {
@@ -211,9 +296,11 @@ class ScriptValidator
                 $errors[] = "Scene {$number} picture_prompt asks for writing in the picture (\"{$match[0]}\"); pictures must contain no text, quotes, labels or numbers.";
             }
 
+            $characters = is_array($scene['characters'] ?? null) ? array_values(array_unique(array_filter(array_map(fn ($id) => is_string($id) ? strtolower(trim($id, " []\t")) : '', $scene['characters'])))) : [];
+
             $motion = is_string($scene['motion'] ?? null) && in_array($scene['motion'], LessonScene::MOTIONS, true) ? $scene['motion'] : 'still';
 
-            $scenes[] = ['caption' => $caption, 'alt' => $alt, 'picture_prompt' => $prompt, 'motion' => $motion];
+            $scenes[] = ['caption' => $caption, 'alt' => $alt, 'picture_prompt' => $prompt, 'characters' => $characters, 'motion' => $motion];
         }
 
         return $scenes;

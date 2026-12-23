@@ -8,6 +8,7 @@ use App\Modules\Lessons\Generation\QueueLessonGeneration;
 use App\Modules\Lessons\Generation\StarterBriefs;
 use App\Modules\Lessons\Models\Lesson;
 use Illuminate\Console\Command;
+use Illuminate\Support\Sleep;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -15,7 +16,12 @@ use RuntimeException;
  * Generates Watch & Learn lessons from the starter briefs (database/data/lessons/starter.php).
  * Runs in this process by default (progress printed); --queue hands each lesson to Horizon.
  * Only missing parts are generated, so rerunning resumes; --force redoes the chosen steps.
- * Lessons are saved as `review`, never published.
+ * Lessons are saved as `review`, never published. With --wait-for-quota a Gemini quota error
+ * (e.g. the daily TTS limit) makes it sleep until the reset time Gemini gives (at least
+ * MIN_QUOTA_WAIT, at most MAX_QUOTA_WAIT, at most MAX_QUOTA_WAITS times per lesson) and then retry
+ * the same lesson, so a long run finishes unattended. An empty prepaid balance (402) is checked
+ * again every hour, up to MAX_BILLING_WAITS times per lesson; the whole run waits at most
+ * MAX_TOTAL_WAIT seconds, then stops instead of failing lesson after lesson.
  */
 class GenerateLessonsCommand extends Command
 {
@@ -25,9 +31,20 @@ class GenerateLessonsCommand extends Command
         {--only= : Only one step: script, pictures or audio}
         {--force : Redo the chosen steps even where they are done (not for published lessons)}
         {--queue : Queue the lessons on Horizon instead of generating them here}
+        {--wait-for-quota : When the Gemini daily quota runs out, sleep until it resets (max 24 h) and continue}
         {--dry-run : Show what would be generated, without any API call}';
 
     protected $description = 'Generate Watch & Learn lessons (script, pictures, narration) from the starter briefs';
+
+    public const int MIN_QUOTA_WAIT = 300;
+
+    public const int MAX_QUOTA_WAIT = 86400;
+
+    public const int MAX_QUOTA_WAITS = 3;
+
+    public const int MAX_BILLING_WAITS = 24;
+
+    public const int MAX_TOTAL_WAIT = 172800;
 
     public function handle(StarterBriefs $starter, LessonGenerator $generator, QueueLessonGeneration $queue): int
     {
@@ -65,6 +82,7 @@ class GenerateLessonsCommand extends Command
         }
 
         $failures = 0;
+        $waited = 0;
 
         foreach ($briefs as $brief) {
             try {
@@ -88,9 +106,32 @@ class GenerateLessonsCommand extends Command
             }
 
             $generator->meta($lesson, ['attempts' => [], 'length_problem' => null, 'started_at' => now()->toIso8601String(), 'finished_at' => null]);
+            $waits = 0;
 
-            $outcome = $generator->run($lesson, $steps, null, fn (string $message) => $this->line("  {$brief->slug}: {$message}"));
-            $lesson->refresh();
+            while (true) {
+                $outcome = $generator->run($lesson, $steps, null, fn (string $message) => $this->line("  {$brief->slug}: {$message}"));
+                $lesson->refresh();
+                $quota = $generator->lastQuotaException();
+
+                if ($outcome !== LessonGenerator::FAILED || $quota === null || ! $this->option('wait-for-quota') || $waits >= ($quota->billing ? self::MAX_BILLING_WAITS : self::MAX_QUOTA_WAITS)) {
+                    break;
+                }
+
+                $retryAt = $quota->retryAt() ?? now()->addHour();
+                $seconds = (int) min(self::MAX_QUOTA_WAIT, max(self::MIN_QUOTA_WAIT, (int) ceil(now()->diffInSeconds($retryAt, false))));
+
+                if ($waited + $seconds > self::MAX_TOTAL_WAIT) {
+                    $this->components->error("{$brief->slug}: still blocked by the Gemini quota or balance after waiting {$waited} s in total; stopping the run.");
+
+                    return self::FAILURE;
+                }
+
+                $waits++;
+                $waited += $seconds;
+                $this->components->warn("{$brief->slug}: Gemini quota reached; waiting {$seconds} s (until ".now()->addSeconds($seconds)->toDateTimeString().' UTC), then continuing.');
+                $generator->meta($lesson, ['state' => LessonGenerator::STATE_QUEUED, 'quota_wait_until' => now()->addSeconds($seconds)->toIso8601String()]);
+                Sleep::for($seconds)->seconds();
+            }
 
             match ($outcome) {
                 LessonGenerator::DONE => $this->components->info("{$brief->slug}: {$lesson->status} (".$this->summary($lesson).').'),
@@ -101,6 +142,12 @@ class GenerateLessonsCommand extends Command
 
             if ($outcome === LessonGenerator::FAILED) {
                 $failures++;
+
+                if ($generator->lastQuotaException()?->billing === true) {
+                    $this->components->error('Gemini prepaid credits are used up: stopping the run (add credits, then rerun; only missing parts are generated).');
+
+                    return self::FAILURE;
+                }
             }
         }
 

@@ -4,6 +4,7 @@ use App\Modules\Lessons\Generation\FfmpegNarrationEncoder;
 use App\Modules\Lessons\Generation\GeminiClient;
 use App\Modules\Lessons\Generation\GeminiQuotaException;
 use App\Modules\Lessons\Generation\LessonBrief;
+use App\Modules\Lessons\Generation\LessonCast;
 use App\Modules\Lessons\Generation\PictureProcessor;
 use App\Modules\Lessons\Generation\ScriptPrompts;
 use App\Modules\Lessons\Generation\ScriptValidator;
@@ -138,7 +139,8 @@ it('counts sentences and words like the narrator reads them', function () {
 it('accepts a clean script, including 911 and ordinary words', function () {
     $scene = fn (int $i) => [
         'caption' => ['en' => "If there is a fire, get out and call 911 from outside. Scene {$i}.", 'fr' => "S'il y a un feu, sors dehors et appelle le 911. Scène {$i}."],
-        'picture_prompt' => 'A family meeting place outside a house, under a tree, everyone smiling.',
+        'picture_prompt' => '[mia], [mom] and [dad] at their meeting place outside the house, under a tree, everyone smiling.',
+        'characters' => ['mia', 'mom', 'dad'],
         'alt' => ['en' => 'A family outside.', 'fr' => 'Une famille dehors.'],
         'motion' => 'zoom_in',
     ];
@@ -170,6 +172,7 @@ function lessonToolsScript(string $picturePrompt, ?string $altEn = null): array
     $scene = fn (int $i) => [
         'caption' => ['en' => "Look both ways before you walk. Scene {$i}.", 'fr' => "Regarde des deux côtés avant de marcher. Scène {$i}."],
         'picture_prompt' => $i === 2 ? $picturePrompt : 'A smiling boy of about eight in a blue t-shirt standing on a sidewalk.',
+        'characters' => $i === 2 ? array_values(array_unique(array_column(app(LessonCast::class)->tokens($picturePrompt), 'id'))) : [],
         'alt' => ['en' => $i === 2 && $altEn !== null ? $altEn : 'A boy on a sidewalk.', 'fr' => 'Un garçon sur le trottoir.'],
         'motion' => 'still',
     ];
@@ -194,19 +197,25 @@ it('rejects picture prompts that break the picture and people rules', function (
         ->and(implode(' ', $result['errors']))->toContain($reason);
 })->with([
     'hijab' => ['A smiling girl in a hijab reading a blank book at a table.', 'head covering'],
-    'veil' => ['A woman wearing a veil walking with her daughter in a park.', 'head covering'],
-    'turban' => ['A man in a turban crossing a quiet street with his son.', 'head covering'],
-    'church' => ['A family walking past a church on a sunny morning.', 'religio'],
+    'veil' => ['A woman wearing a veil walking in a park.', 'head covering'],
+    'turban' => ['A man in a turban crossing a quiet street.', 'head covering'],
+    'church' => ['[mia] and [dad] walking past a church on a sunny morning.', 'religio'],
     'temple' => ['Children visiting a temple on a sunny morning.', 'religious, cult'],
     'praying' => ['A boy praying before he eats his lunch at the table.', 'religious, cult'],
     'a cross' => ['A bedroom wall with a cross above a tidy bed.', 'religious, cult'],
-    'traditional clothes' => ['A grandmother in traditional clothes cooking soup.', 'ethnic or traditional clothing'],
+    'traditional clothes' => ['A neighbour in traditional clothes cooking soup.', 'ethnic or traditional clothing'],
     'kimono' => ['A girl in a kimono watering plants in a garden.', 'ethnic or traditional clothing'],
-    'big beard' => ['A father with a big beard helping his son tie his shoes.', 'big beard'],
+    'big beard' => ['A man with a big beard helping a boy tie his shoes.', 'facial hair'],
+    'stubble' => ['[dad] with light stubble helping [leo] tie his shoes.', 'facial hair'],
+    'family member without a token' => ['A girl and her father walking to school.', 'family member in words'],
+    'heroine described instead of token' => ['A cheerful girl with curly dark hair reading on a sofa.', "heroine's look"],
+    'bare cast name' => ['Mia reading a plain blank book on a sofa.', 'without its token'],
+    'unknown cast id' => ['[auntie] reading a plain blank book on a sofa.', 'unknown cast id'],
+    'unknown outfit' => ['[mia:swimsuit] reading a plain blank book on a sofa.', 'unknown outfit'],
     'aggressive face' => ['A man with an aggressive face shouting at a dog.', 'aggressive face'],
     'pride flag' => ['A house with a pride flag in the window, sunny day.', 'sexuality or LGBTQ+'],
-    'mixed-race family' => ['A mixed-race family having a picnic on the grass.', 'mixed-ethnicity family'],
-    'alt text' => ['A girl and her mother walking in a park on a sunny day.', 'head covering', 'A girl and her mother in a headscarf.'],
+    'mixed-race family' => ['A mixed-race group having a picnic on the grass.', 'mixed-ethnicity family'],
+    'alt text' => ['[mia] and [mom] walking in a park on a sunny day.', 'head covering', 'A girl and her mother in a headscarf.'],
 ]);
 
 it('allows ordinary picture prompts, including crossing the street', function (string $prompt) {
@@ -214,12 +223,13 @@ it('allows ordinary picture prompts, including crossing the street', function (s
 
     expect($result['errors'])->toBe([]);
 })->with([
-    'A boy of about eight in a red hoodie and jeans waiting to cross the street at a crosswalk with his father, both with light skin.',
+    '[mia:hoodie] waiting to cross the street at a crosswalk with [dad].',
     'Children sitting cross-legged on a classroom rug, smiling.',
-    'A girl and her father getting ready to cross with the green light, holding hands.',
+    '[mia] and [dad] getting ready to cross with the green light, holding hands.',
     'A praying mantis on a green leaf in a sunny garden.',
-    'A girl in a winter hat and a warm jacket building a snowman with her mother.',
-    'A clean-shaven father and his daughter riding bikes with helmets in a park.',
+    '[mia:winter] building a snowman with [mom] and [leo:winter].',
+    'A clean-shaven crossing guard in a yellow vest, no beard, helping children at a crosswalk.',
+    '[grandpa:outdoor] and [mia] riding bikes with helmets in a park.',
     'Kids looking at a rainbow in the sky after the rain.',
 ]);
 
@@ -227,7 +237,7 @@ it('puts the picture and people rules in every picture prompt and in the script 
     expect((new ScriptPrompts)->picturePrompt('A girl watering plants.'))
         ->toContain('ordinary modern casual clothes')
         ->toContain('no head coverings except weather or safety gear')
-        ->toContain('clean-shaven or have short trimmed stubble')
+        ->toContain('always clean-shaven with a smooth face - no beard, no stubble, no moustache')
         ->toContain('all members of one family share the same ethnicity and skin tone')
         ->toContain('never angry or aggressive faces');
 

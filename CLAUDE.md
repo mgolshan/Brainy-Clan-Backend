@@ -17,9 +17,11 @@ neutrality rules" and "Picture and people rules"); apply them without being remi
   French inclusive writing ("·e", "iel").
 - Pictures and people (AI pictures, illustrations, screenshots, marketing, avatars): no woke,
   religious or cult ideology or symbols; natural people in ordinary modern clothes; no hijab or
-  other religious head coverings; no ethnic/traditional costumes; men without big beards; friendly
-  natural faces (no aggressive expressions unless the scene needs one); nothing about sexuality or
-  LGBTQ+; one family in a picture shares the same ethnicity and skin tone.
+  other religious head coverings; no ethnic/traditional costumes; men always clean-shaven (no
+  beard, no stubble, no moustache); friendly natural faces (no aggressive expressions unless the
+  scene needs one); nothing about sexuality or LGBTQ+; one family in a picture shares the same
+  ethnicity and skin tone. Lesson pictures use the recurring cast (`database/data/lessons/cast.php`,
+  family members only as `[mia]`-style tokens, reference sheets on Admin → Lessons → Lesson cast).
 
 ## Stack
 

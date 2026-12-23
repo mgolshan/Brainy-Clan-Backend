@@ -54,7 +54,8 @@ class LessonScriptAgent implements Agent, HasStructuredOutput
             'summary' => $pair('One-sentence summary (at most 12 words)'),
             'scenes' => $schema->array()->items($schema->object([
                 'caption' => $pair('What the narrator reads: at most 2 short sentences'),
-                'picture_prompt' => $schema->string()->description('English prompt for the image model: one clear everyday scene, no text, no style words.')->required(),
+                'picture_prompt' => $schema->string()->description('English prompt for the image model: one clear everyday scene, no text, no style words; family members only as cast tokens such as [mia] or [dad:winter].')->required(),
+                'characters' => $schema->array()->items($schema->string()->enum(app(LessonCast::class)->ids()))->description('Ids of the cast members in the picture ([] when none).')->required(),
                 'alt' => $pair('One short sentence describing the picture'),
                 'motion' => $schema->string()->enum(LessonScene::MOTIONS)->required(),
             ]))->required(),

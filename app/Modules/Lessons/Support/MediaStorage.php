@@ -67,6 +67,15 @@ class MediaStorage
     }
 
     /**
+     * Stores a picture of the lesson cast (a persona's reference sheet) under
+     * `lessons/cast/{name}-{hash}.{ext}` and returns that path.
+     */
+    public function putCast(string $name, string $contents, string $extension): string
+    {
+        return $this->put('cast', $name, $contents, $extension);
+    }
+
+    /**
      * Stores a local file (e.g. an admin upload's temporary file).
      */
     public function putFile(Lesson|string $lesson, string $name, string $localPath, ?string $extension = null): string

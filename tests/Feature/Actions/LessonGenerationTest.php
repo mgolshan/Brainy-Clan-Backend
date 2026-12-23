@@ -33,6 +33,8 @@ beforeEach(function () {
         'ai.providers.gemini.key' => 'test-gemini',
         'lessons.media.disk' => 'media',
         'lessons.generation.image_reference' => false,
+        // One TTS request per clip here; the batch narration has its own tests (LessonCastTest).
+        'lessons.generation.tts_batch' => false,
         'lessons.generation.estimate_window' => [20, 170],
     ]);
     Storage::fake('media');
@@ -71,7 +73,8 @@ function lessonGenScript(int $scenes = 6, array $overrides = []): array
                 'en' => "Scene {$i} teaches that brushing twice a day for two minutes keeps teeth strong and clean. Germs do not like it!",
                 'fr' => "La scène {$i} t'apprend que brosser tes dents deux fois par jour pendant deux minutes les garde fortes et propres.",
             ],
-            'picture_prompt' => "A cheerful girl of about seven with curly dark hair in a yellow T-shirt brushing her teeth at a bathroom sink, scene {$i}.",
+            'picture_prompt' => "[mia] brushing her teeth at a bathroom sink, scene {$i}.",
+            'characters' => ['mia'],
             'alt' => ['en' => "A girl brushing her teeth ({$i}).", 'fr' => "Une fille se brosse les dents ({$i})."],
             'motion' => LessonScene::MOTIONS[$i % 5],
         ];

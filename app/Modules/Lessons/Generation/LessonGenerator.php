@@ -21,10 +21,12 @@ use Throwable;
  * 1. script   - Claude writes title, summary, scenes and 3 questions in en + fr-CA (LessonScriptAgent),
  *               checked by ScriptValidator (schema, length, content rules); up to `script_attempts`
  *               tries with the problems fed back. Saves the scenes and the question content items.
- * 2. pictures - Gemini draws every scene without a picture (house style appended), saved as 1280×720
+ * 2. pictures - Gemini draws every scene without a picture (house style appended, the reference sheets
+ *               of the scene's cast members and the previous scene attached), saved as 1280×720
  *               WebP + a 480×270 thumbnail from scene 1, on the `media` disk (MediaStorage).
- * 3. audio    - Gemini TTS reads every caption without a clip (one voice per lesson), ffmpeg encodes
- *               MP3 and measures it (`audio_durations_ms`).
+ * 3. audio    - Gemini TTS reads the captions without a clip (one voice per lesson): all missing
+ *               captions of a locale in ONE request, split at the pauses (NarrationSplitter), or
+ *               scene by scene when the split does not match; ffmpeg encodes MP3 and measures it.
  * Then the narration length per locale is checked (`min_seconds`..`max_seconds`): out of range, the
  * script is rewritten with that feedback (up to `length_attempts` times), otherwise the lesson stays
  * `draft` with a clear error. A complete lesson in range becomes `review` (never published here).
@@ -67,7 +69,17 @@ class LessonGenerator
         private readonly NarrationEncoder $encoder,
         private readonly MediaStorage $media,
         private readonly SaveContentItem $saveItem,
+        private readonly LessonCast $cast,
+        private readonly NarrationSplitter $splitter,
     ) {}
+
+    /** The quota error that stopped the last run(), if any (lessons:generate --wait-for-quota). */
+    private ?GeminiQuotaException $lastQuota = null;
+
+    public function lastQuotaException(): ?GeminiQuotaException
+    {
+        return $this->lastQuota;
+    }
 
     /**
      * Finds the lesson of the brief (by slug) or creates it as an AI `draft`, and stores the brief.
@@ -182,6 +194,7 @@ class LessonGenerator
 
         $progress ??= fn (string $message) => null;
         $step = 'script';
+        $this->lastQuota = null;
 
         try {
             $this->meta($lesson, [
@@ -252,6 +265,10 @@ class LessonGenerator
                 $this->deleteScript($lesson);
             }
         } catch (Throwable $e) {
+            if ($e instanceof GeminiQuotaException) {
+                $this->lastQuota = $e;
+            }
+
             $this->fail($lesson, $step, $e->getMessage());
             $progress('failed: '.$e->getMessage());
 
@@ -409,6 +426,7 @@ class LessonGenerator
                     'lesson_id' => $lesson->id,
                     'position' => $index + 1,
                     'image_prompt' => $scene['picture_prompt'],
+                    'characters' => $scene['characters'] ?? [],
                     'image_alt' => $scene['alt'],
                     'caption' => $scene['caption'],
                     'motion' => $scene['motion'],
@@ -490,19 +508,33 @@ class LessonGenerator
             throw new RuntimeException("Scene {$scene->position} has no picture prompt.");
         }
 
-        $prompt = $this->prompts->picturePrompt((string) $scene->image_prompt);
-        $reference = $this->referencePicture($lesson, $scene);
+        $characters = array_values(array_filter((array) ($scene->characters ?? []), fn ($id) => is_string($id) && $this->cast->has($id)));
+        $references = [];
+        $withSheets = [];
 
-        if ($reference !== null) {
-            $prompt = "Draw a NEW picture for the scene described below. The attached picture is only a reference: keep the same art style and draw any recurring character exactly as it looks there, but compose a new scene.\n\n".$prompt;
+        foreach ($characters as $id) {
+            $sheet = $this->cast->sheet($id);
+
+            if ($sheet !== null) {
+                $references[] = $sheet;
+                $withSheets[] = $id;
+            }
         }
+
+        $previous = $this->previousPicture($lesson, $scene);
+
+        if ($previous !== null) {
+            $references[] = $previous;
+        }
+
+        $prompt = $this->prompts->picturePrompt((string) $scene->image_prompt, $characters, $withSheets, $previous !== null);
 
         $generated = null;
         $lastError = null;
 
         for ($try = 1; $try <= 2 && $generated === null; $try++) {
             try {
-                $generated = $this->gemini->picture($prompt, $reference);
+                $generated = $this->gemini->picture($prompt, $references);
             } catch (GeminiQuotaException $e) {
                 throw $e;
             } catch (RuntimeException $e) {
@@ -543,21 +575,23 @@ class LessonGenerator
     }
 
     /**
-     * Scene 1's picture as PNG, to keep characters and style consistent (config `image_reference`).
+     * The previous scene's picture as PNG, for continuity of setting and style (config
+     * `image_reference`); null for scene 1 or when it has no picture yet.
      */
-    private function referencePicture(Lesson $lesson, LessonScene $scene): ?string
+    private function previousPicture(Lesson $lesson, LessonScene $scene): ?string
     {
-        if (! config('lessons.generation.image_reference', false) || $scene->position === 1) {
+        if (! config('lessons.generation.image_reference', false) || $scene->position <= 1) {
             return null;
         }
 
-        $first = LessonScene::query()->where('lesson_id', $lesson->id)->where('position', 1)->value('image_path');
+        $path = LessonScene::query()->where('lesson_id', $lesson->id)->where('position', '<', $scene->position)
+            ->whereNotNull('image_path')->orderByDesc('position')->value('image_path');
 
-        if (! is_string($first) || ! $this->media->disk()->exists($first)) {
+        if (! is_string($path) || ! $this->media->disk()->exists($path)) {
             return null;
         }
 
-        return $this->pictures->png((string) $this->media->disk()->get($first));
+        return $this->pictures->png((string) $this->media->disk()->get($path));
     }
 
     /**
@@ -566,8 +600,24 @@ class LessonGenerator
      */
     private function narrateMissing(Lesson $lesson, ?float $deadline, callable $progress): bool
     {
-        foreach ($lesson->scenes as $scene) {
-            foreach (Lesson::LOCALES as $locale) {
+        foreach (Lesson::LOCALES as $locale) {
+            $missing = $lesson->scenes->filter(fn (LessonScene $scene) => blank($scene->audio_paths[$locale] ?? null))->values();
+
+            if ($missing->count() >= 2 && config('lessons.generation.tts_batch', true)) {
+                if ($deadline !== null && microtime(true) >= $deadline) {
+                    return false;
+                }
+
+                $progress("reading {$missing->count()} scenes ({$locale}) in one request");
+
+                if ($this->narrateBatch($lesson, $missing->all(), $locale)) {
+                    continue;
+                }
+
+                $progress("the {$locale} recording could not be split by scene; reading each scene on its own");
+            }
+
+            foreach ($lesson->scenes as $scene) {
                 if (filled($scene->audio_paths[$locale] ?? null)) {
                     continue;
                 }
@@ -584,6 +634,78 @@ class LessonGenerator
         return true;
     }
 
+    /**
+     * Reads the captions of several scenes in ONE TTS request (long pauses between them) and splits
+     * the recording into one clip per scene (NarrationSplitter). Returns false, saving nothing, when
+     * the recording cannot be split to match the captions (the caller then reads scene by scene).
+     *
+     * @param  list<LessonScene>  $scenes
+     */
+    private function narrateBatch(Lesson $lesson, array $scenes, string $locale): bool
+    {
+        $texts = [];
+
+        foreach ($scenes as $scene) {
+            $text = trim((string) ($scene->caption[$locale] ?? ''));
+
+            if ($text === '') {
+                throw new RuntimeException("Scene {$scene->position} has no {$locale} caption to read.");
+            }
+
+            $texts[] = $text;
+        }
+
+        $pause = (string) config('lessons.generation.tts_batch_pause', '<long pause> <long pause>');
+        $clip = $this->speak($lesson, implode("\n\n{$pause}\n\n", $texts), $locale, "Narration ({$locale}, ".count($texts).' scenes)');
+
+        $this->addUsage($lesson, [
+            'tts_calls' => 1,
+            'tts_batch_calls' => 1,
+            'tts_characters' => mb_strlen(implode(' ', $texts)),
+            'tts_output_tokens' => $clip['usage']['output_tokens'] ?? 0,
+        ]);
+
+        $parts = $this->splitter->split($clip['bytes'], $clip['mime'], array_map(fn (string $text) => ScriptValidator::wordCount($text), $texts));
+
+        if ($parts === null || count($parts) !== count($scenes)) {
+            $this->meta($lesson, ['tts_batch_fallbacks' => array_merge((array) ($lesson->generation_meta['tts_batch_fallbacks'] ?? []), [$locale => now()->toIso8601String()])]);
+
+            return false;
+        }
+
+        foreach ($scenes as $index => $scene) {
+            $this->storeClip($lesson, $scene, $locale, $this->encoder->encode($parts[$index], 'audio/wav'));
+        }
+
+        return true;
+    }
+
+    /**
+     * One TTS call with the lesson's voice and the locale's style (two tries; a quota error is
+     * passed on at once).
+     *
+     * @return array{bytes: string, mime: string, usage: array<string, int>}
+     */
+    private function speak(Lesson $lesson, string $text, string $locale, string $what): array
+    {
+        $voice = (string) ($lesson->generation_meta['voice'] ?? config('lessons.generation.tts_voice'));
+        $styles = (array) config('lessons.generation.tts_styles', []);
+        $style = (string) ($styles[$locale] ?? config('lessons.generation.tts_style'));
+        $lastError = null;
+
+        for ($try = 1; $try <= 2; $try++) {
+            try {
+                return $this->gemini->speech($text, $voice, $style);
+            } catch (GeminiQuotaException $e) {
+                throw $e;
+            } catch (RuntimeException $e) {
+                $lastError = $e;
+            }
+        }
+
+        throw new RuntimeException("{$what}: ".$lastError->getMessage(), previous: $lastError);
+    }
+
     private function narrateScene(Lesson $lesson, LessonScene $scene, string $locale): void
     {
         $text = trim((string) ($scene->caption[$locale] ?? ''));
@@ -592,27 +714,7 @@ class LessonGenerator
             throw new RuntimeException("Scene {$scene->position} has no {$locale} caption to read.");
         }
 
-        $voice = (string) ($lesson->generation_meta['voice'] ?? config('lessons.generation.tts_voice'));
-        $styles = (array) config('lessons.generation.tts_styles', []);
-        $style = (string) ($styles[$locale] ?? config('lessons.generation.tts_style'));
-
-        $clip = null;
-        $lastError = null;
-
-        for ($try = 1; $try <= 2 && $clip === null; $try++) {
-            try {
-                $clip = $this->gemini->speech($text, $voice, $style);
-            } catch (GeminiQuotaException $e) {
-                throw $e;
-            } catch (RuntimeException $e) {
-                $lastError = $e;
-            }
-        }
-
-        if ($clip === null) {
-            throw new RuntimeException("Scene {$scene->position} narration ({$locale}): ".$lastError->getMessage(), previous: $lastError);
-        }
-
+        $clip = $this->speak($lesson, $text, $locale, "Scene {$scene->position} narration ({$locale})");
         $encoded = $this->encoder->encode($clip['bytes'], $clip['mime']);
 
         $this->addUsage($lesson, [
@@ -621,6 +723,17 @@ class LessonGenerator
             'tts_output_tokens' => $clip['usage']['output_tokens'] ?? 0,
         ]);
 
+        $this->storeClip($lesson, $scene, $locale, $encoded);
+    }
+
+    /**
+     * Saves an encoded clip as the scene's narration in that locale (replacing the old file).
+     *
+     * @param  array{mp3: string, duration_ms: int}  $encoded
+     */
+    private function storeClip(Lesson $lesson, LessonScene $scene, string $locale, array $encoded): void
+    {
+        $voice = (string) ($lesson->generation_meta['voice'] ?? config('lessons.generation.tts_voice'));
         $paths = $scene->audio_paths ?? [];
         $durations = $scene->audio_durations_ms ?? [];
         $old = $paths[$locale] ?? null;

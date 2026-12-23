@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $position 1-based
  * @property string|null $image_path
  * @property string|null $image_prompt
+ * @property list<string>|null $characters cast ids shown in the picture (LessonCast), e.g. ["mia", "dad"]
  * @property array<string, string>|null $image_alt
  * @property array<string, string>|null $caption
  * @property array<string, string|null>|null $audio_paths {en, fr}
@@ -29,7 +30,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Lesson $lesson
  */
-#[Fillable(['lesson_id', 'position', 'image_path', 'image_prompt', 'image_alt', 'caption', 'audio_paths', 'audio_durations_ms', 'motion'])]
+#[Fillable(['lesson_id', 'position', 'image_path', 'image_prompt', 'characters', 'image_alt', 'caption', 'audio_paths', 'audio_durations_ms', 'motion'])]
 #[UseFactory(LessonSceneFactory::class)]
 class LessonScene extends Model
 {
@@ -55,6 +56,7 @@ class LessonScene extends Model
     {
         return [
             'position' => 'integer',
+            'characters' => 'array',
             'image_alt' => 'array',
             'caption' => 'array',
             'audio_paths' => 'array',

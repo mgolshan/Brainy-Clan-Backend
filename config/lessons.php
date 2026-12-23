@@ -76,7 +76,10 @@ return [
         /* Pictures: Gemini image model (aistudio.google.com/docs/image-generation), 16:9 at 1K. */
         'image_model' => env('LESSONS_IMAGE_MODEL', 'gemini-nano-banana-3'),
         'image_size' => '1K',
-        /* Send scene 1's picture as a reference for scenes 2+ (same characters and style). */
+        /*
+         * Send the previous scene's picture as a reference (continuity of place and style); the cast
+         * members' reference sheets are always sent for the characters of the scene.
+         */
         'image_reference' => (bool) env('LESSONS_IMAGE_REFERENCE', true),
         'image_timeout' => 150,
         'image_width' => 1280,
@@ -121,6 +124,26 @@ return [
 
         'queue_connection' => env('LESSONS_AI_QUEUE_CONNECTION', 'redis-ai'),
         'queue' => env('LESSONS_AI_QUEUE', 'ai'),
+
+        /* The recurring lesson cast (personas, looks, outfits); sheets live in lesson_cast_members. */
+        'cast_file' => database_path('data/lessons/cast.php'),
+
+        /*
+         * Claude model that tags existing scenes with cast ids and rewrites their picture prompts to
+         * use cast tokens (`lessons:cast-retag`); a cheaper model is enough for this edit.
+         */
+        'retag_model' => env('LESSONS_RETAG_MODEL', 'claude-sonnet-5-6'),
+
+        /*
+         * Narration of a whole lesson language in ONE TTS request (captions separated by long
+         * pauses, split again at the longest silences with ffmpeg): saves the daily TTS quota.
+         * When the split does not match the captions, that lesson falls back to one request per
+         * scene. `batch_pause` is put between captions; `split_*` tune the silence detection.
+         */
+        'tts_batch' => (bool) env('LESSONS_TTS_BATCH', true),
+        'tts_batch_pause' => '<long pause> <long pause>',
+        'split_noise_db' => -40,
+        'split_min_silence' => 0.45,
 
         /* Starter briefs for `lessons:generate --all`. */
         'briefs_file' => database_path('data/lessons/starter.php'),
