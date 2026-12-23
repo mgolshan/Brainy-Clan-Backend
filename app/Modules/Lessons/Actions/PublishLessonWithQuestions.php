@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * "Publish lesson and questions": in one database transaction, publishes the lesson's draft
+ * "Publish" in the admin: in one database transaction, publishes the lesson's draft
  * questions (ApproveLessonQuestions) and then the lesson (ChangeLessonStatus, so every other part
  * of the publishing rule still applies: pictures, captions, 30–180 seconds). If the lesson cannot
  * be published, nothing changes (the questions stay drafts) and the validation error is thrown.

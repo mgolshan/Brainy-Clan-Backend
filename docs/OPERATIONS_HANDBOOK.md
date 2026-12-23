@@ -836,11 +836,11 @@ Progress, errors, model ids, prompt version and call/token counts are in the les
   **Regenerate narration** (en, fr or both, from the saved caption); per lesson **Regenerate all
   narration**, **Resume generation**, **Approve AI questions** (human reviewer only: publishes
   the lesson's draft questions; players see them only once the lesson is published) and
-  **Publish lesson and questions** (one step: publishes the draft questions and the lesson
+  **Publish** (one step: publishes the draft questions and the lesson
   together; the modal says how many questions; if the lesson fails the publishing rule, e.g. a
   scene without a picture, nothing changes, questions included). The same action is on each row
-  of the Lessons list and as a bulk action (each selected lesson on its own; failing ones are
-  listed and left unchanged). The plain **Publish** button still needs published questions.
+  of the Lessons list and as the bulk action **Publish lessons and questions** (each selected lesson on its own; failing ones are
+  listed and left unchanged). Setting Status to published and saving does the same.
 
 **Review checklist (before a human publishes)**: read every caption and question in both
 languages against §8.3 and the brief (facts, age, tone, fr-CA vocabulary, "tu"); look at every
@@ -848,7 +848,7 @@ picture (no text or letters, natural hands, no brands, matches the caption, and 
 people rules below); play a few clips;
 check the length column (30–180 s). Fix text in the edit form, then regenerate that scene's
 narration; regenerate a bad picture (edit its prompt first if needed). Then approve the
-questions and publish the lesson (or use **Publish lesson and questions** for both at once).
+questions and publish the lesson (**Publish** does both at once).
 
 **Picture and people rules (binding, PLAN.md decision "Picture and people rules", Moe
 2026-12-23)** — for every lesson picture, illustration, screenshot, ad and avatar: no woke,

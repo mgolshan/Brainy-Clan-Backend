@@ -4,7 +4,9 @@ namespace App\Filament\Resources\Lessons\Pages;
 
 use App\Filament\Resources\Lessons\LessonGenerationActions;
 use App\Filament\Resources\Lessons\LessonResource;
+use App\Filament\Support\StaffAccess;
 use App\Modules\Lessons\Actions\ChangeLessonStatus;
+use App\Modules\Lessons\Actions\PublishLessonWithQuestions;
 use App\Modules\Lessons\Models\Lesson;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -12,7 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Saves the lesson, then applies the status through ChangeLessonStatus: publishing checks the
+ * Saves the lesson, then applies the status. Publishing goes through PublishLessonWithQuestions
+ * (the draft questions are published with the lesson), which checks the
  * publishing rule against the saved scenes and questions; a refusal rolls the save back and shows
  * the problems under Status.
  */
@@ -45,12 +48,13 @@ class EditLesson extends EditRecord
         if ($status !== $record->status) {
             try {
                 $record->unsetRelation('scenes')->unsetRelation('questions');
-                app(ChangeLessonStatus::class)->handle($record, $status);
+                if ($status === Lesson::STATUS_PUBLISHED) {
+                    app(PublishLessonWithQuestions::class)->handle($record, StaffAccess::user()?->id);
+                } else {
+                    app(ChangeLessonStatus::class)->handle($record, $status);
+                }
             } catch (ValidationException $exception) {
-                $messages = $exception->validator->errors()->get('status');
-                $hint = trim(LessonResource::draftQuestionsHint($record));
-
-                throw ValidationException::withMessages(['data.status' => $hint === '' ? $messages : [...$messages, $hint]]);
+                throw ValidationException::withMessages(['data.status' => $exception->validator->errors()->get('status')]);
             }
         }
 

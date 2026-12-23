@@ -66,7 +66,7 @@ class LessonResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'slug';
 
-    public const string PUBLISH_WITH_QUESTIONS_LABEL = 'Publish lesson and questions';
+    public const string PUBLISH_LABEL = 'Publish';
 
     public const array MOTION_LABELS = [
         'zoom_in' => 'Zoom in',
@@ -167,13 +167,6 @@ class LessonResource extends Resource
             ])
             ->recordActions([
                 self::previewAction(),
-                Action::make('publish')
-                    ->icon(Heroicon::OutlinedCheckCircle)
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->visible(fn (Lesson $record): bool => $record->status !== Lesson::STATUS_PUBLISHED)
-                    ->authorize(fn (): bool => StaffAccess::isAdmin())
-                    ->action(fn (Lesson $record) => self::publish($record)),
                 self::publishWithQuestionsAction(),
                 EditAction::make(),
             ])
@@ -228,49 +221,18 @@ class LessonResource extends Resource
     }
 
     /**
-     * Publishes through the publishing rule; a refusal becomes a danger notification listing the
-     * problems (with a pointer to "Publish lesson and questions" when draft questions are waiting).
-     */
-    public static function publish(Lesson $lesson): bool
-    {
-        try {
-            app(ChangeLessonStatus::class)->handle($lesson, Lesson::STATUS_PUBLISHED);
-        } catch (ValidationException $exception) {
-            Notification::make()->title('Not published')->body(implode(' ', $exception->validator->errors()->all()).self::draftQuestionsHint($lesson))->danger()->persistent()->send();
-
-            return false;
-        }
-
-        Notification::make()->title('Published')->success()->send();
-
-        return true;
-    }
-
-    /**
-     * " Tip: ..." when the lesson has draft questions, else "".
-     */
-    public static function draftQuestionsHint(Lesson $lesson): string
-    {
-        $drafts = app(ApproveLessonQuestions::class)->draftCount($lesson);
-
-        return $drafts > 0
-            ? " Tip: this lesson has {$drafts} draft question(s); use \"".self::PUBLISH_WITH_QUESTIONS_LABEL.'" to publish them and the lesson in one step.'
-            : '';
-    }
-
-    /**
-     * "Publish lesson and questions" (lesson row and edit page): publishes the draft questions and
-     * the lesson in one transaction (PublishLessonWithQuestions). Admins only.
+     * "Publish" (lesson row and edit page): publishes the draft questions and the lesson in one
+     * transaction (PublishLessonWithQuestions). Admins only.
      */
     public static function publishWithQuestionsAction(): Action
     {
-        return Action::make('publishWithQuestions')
-            ->label(self::PUBLISH_WITH_QUESTIONS_LABEL)
+        return Action::make('publish')
+            ->label(self::PUBLISH_LABEL)
             ->icon(Heroicon::OutlinedCheckBadge)
             ->color('success')
             ->requiresConfirmation()
-            ->modalDescription(fn (Lesson $record): string => 'Publishes '.app(ApproveLessonQuestions::class)->draftCount($record)
-                .' draft question(s) (English and French) and then the lesson. If the lesson cannot be published (e.g. a scene without a picture), nothing changes, questions included.')
+            ->modalDescription(fn (Lesson $record): string => 'Publishes the lesson together with its '.app(ApproveLessonQuestions::class)->draftCount($record)
+                .' draft question(s) (English and French). If the lesson cannot be published (e.g. a scene without a picture), nothing changes, questions included.')
             ->visible(fn (Lesson $record): bool => $record->status !== Lesson::STATUS_PUBLISHED)
             ->authorize(fn (): bool => StaffAccess::isAdmin())
             ->action(fn (Lesson $record) => self::publishWithQuestions($record));

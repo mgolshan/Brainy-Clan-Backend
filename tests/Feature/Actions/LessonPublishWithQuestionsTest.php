@@ -71,8 +71,8 @@ it('offers the action on the list and the edit page, shows the draft count and r
     LessonScene::query()->where('lesson_id', $broken->id)->where('position', 1)->update(['image_path' => null]);
 
     Livewire::test(ListLessons::class)
-        ->mountTableAction('publishWithQuestions', $broken)
-        ->assertMountedActionModalSee('Publishes 4 draft question(s)')
+        ->mountTableAction('publish', $broken)
+        ->assertMountedActionModalSee('4 draft question(s)')
         ->callMountedTableAction()
         ->assertNotified('Not published');
 
@@ -81,31 +81,30 @@ it('offers the action on the list and the edit page, shows the draft count and r
     $lesson = pwqLesson();
 
     Livewire::test(EditLesson::class, ['record' => $lesson->getRouteKey()])
-        ->callAction('publishWithQuestions')
+        ->callAction('publish')
         ->assertNotified('Published');
 
     expect($lesson->refresh()->status)->toBe(Lesson::STATUS_PUBLISHED)->and(pwqPublishedQuestions($lesson))->toBe(4);
 });
 
-it('points the plain Publish button to the new action when questions are drafts', function () {
+it('publishes the draft questions with the lesson from Publish and from the status field', function () {
     $this->actingAs(User::factory()->staff()->create());
     $lesson = pwqLesson();
 
     Livewire::test(ListLessons::class)
         ->callTableAction('publish', $lesson)
-        ->assertNotified('Not published');
+        ->assertNotified('Published');
 
-    expect($lesson->refresh()->status)->toBe(Lesson::STATUS_DRAFT)
-        ->and(LessonResource::draftQuestionsHint($lesson))->toContain('4 draft question(s)')->toContain('"Publish lesson and questions"');
+    expect($lesson->refresh()->status)->toBe(Lesson::STATUS_PUBLISHED)->and(pwqPublishedQuestions($lesson))->toBe(4);
 
-    Livewire::test(EditLesson::class, ['record' => $lesson->getRouteKey()])
+    $other = pwqLesson();
+
+    Livewire::test(EditLesson::class, ['record' => $other->getRouteKey()])
         ->fillForm(['status' => Lesson::STATUS_PUBLISHED])
         ->call('save')
-        ->assertHasErrors(['data.status'])
-        ->assertSee('Publish lesson and questions');
+        ->assertHasNoErrors();
 
-    ContentItem::query()->where('lesson_id', $lesson->id)->update(['status' => ContentItem::STATUS_PUBLISHED]);
-    expect(LessonResource::draftQuestionsHint($lesson))->toBe('');
+    expect($other->refresh()->status)->toBe(Lesson::STATUS_PUBLISHED)->and(pwqPublishedQuestions($other))->toBe(4);
 });
 
 it('publishes several lessons with the bulk action and leaves failing ones unchanged', function () {
@@ -131,7 +130,7 @@ it('is for admins only', function () {
     $lesson = pwqLesson();
 
     Livewire::test(ListLessons::class)->assertOk()->assertTableBulkActionHidden('publishWithQuestions');
-    Livewire::test(ListLessons::class)->assertOk()->assertTableActionHidden('publishWithQuestions', $lesson);
+    Livewire::test(ListLessons::class)->assertOk()->assertTableActionHidden('publish', $lesson);
 
     // Support staff cannot open the edit page, and the action refuses them anyway.
     $this->get(LessonResource::getUrl('edit', ['record' => $lesson]))->assertForbidden();
