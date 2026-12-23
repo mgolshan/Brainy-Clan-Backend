@@ -48,6 +48,25 @@ class ScriptValidator
         '/(?<![\p{L}-])(?!(?:chez|assez|nez|rez)\b)\p{L}{2,}ez\b/iu' => 'a "vous" verb form (use the "tu" form, e.g. "trouve", not "trouvez")',
     ];
 
+    /**
+     * Picture and people rules (docs/PLAN.md "Picture and people rules", Moe 2026-12-23), checked
+     * on the picture prompts and the English alt texts: religious / cult / ideological content,
+     * religious head coverings, ethnic or traditional costumes, big beards, aggressive faces,
+     * sexuality symbols and mixed-ethnicity families. "Cross" is allowed when crossing something
+     * (cross the street, crosswalk, cross-legged); "praying mantis" is an insect.
+     *
+     * @var array<string, string> regex => reason
+     */
+    private const array PICTURE_BANNED = [
+        '/\b(gods?|goddess\w*|deity|deities|jesus|christ|buddha\w*|allah|holy|sacred|spiritual\w*|worship\w*|(?:pray|prays|prayed|praying|prayers?)\b(?!\s+mantis)|temples?|shrines?|chapels?|cathedral\w*|monaster\w*|crucifix\w*|rosar(?:y|ies)|monks?|nuns?|priests?|imams?|rabbis?|pastors?|halos?|angels?|cults?|occult\w*|pentagrams?|star of david|menorah\w*|minarets?|crescent moon and star|(?<!\bto |\byou |\bwe |\bthey |\bthen |\bcan |\band |\bnot |\bnever |\balways |\bbefore )(?:cross|crosses)\b(?!\s*[-.,!?]|\s*$|\s+(?:the|a|an|at|over|safely|carefully|slowly|together|with|while|when|where|here|there|now|road|roads|street|streets|bridge|river|to|from|into)\b))\b/iu' => 'religious, cult or ideological content (pictures show none)',
+        '/\b(hijabs?|niqabs?|burqas?|burkas?|chadors?|veils?|veiled|headscar(?:f|ves)|head ?scar(?:f|ves)|turbans?|kippahs?|yarmulkes?|keffiyeh\w*|habit and veil)\b/iu' => 'religious or cultural head covering (only weather or safety gear such as winter hats and bike helmets)',
+        '/\b(ethnic|tribal|traditional (?:dress|dresses|clothes|clothing|costumes?|outfits?|robes?|garments?|attire)|national costumes?|folk costumes?|saris?|kimonos?|dashikis?|kaftans?|caftans?|thobes?|dishdashas?)\b/iu' => 'ethnic or traditional clothing (people wear ordinary modern clothes)',
+        '/\b((?:big|long|bushy|full|thick|large|huge)\s+beards?|bearded)\b/iu' => 'big beard (men are clean-shaven or have short stubble)',
+        '/\b(aggressive\w*|furious|menacing|snarl\w*|scowl\w*)\b/iu' => 'aggressive face (friendly, natural expressions)',
+        '/\b(pride (?:flags?|parades?|marches?)|rainbow flags?|same-sex|couple kissing)\b/iu' => 'sexuality or LGBTQ+ symbol',
+        '/\b(mixed-?race|interracial|biracial|multiracial)\b/iu' => 'mixed-ethnicity family (one family shares the same ethnicity and skin tone)',
+    ];
+
     /** Picture prompts that ask for writing in the picture. */
     private const string PICTURE_TEXT = '/(["“”«»]|\b(says|saying|written|writing|labell?ed|labels?|captions?|logos?|brand\w*|letters? [A-Z]\b|numbers? \d|digits?)\b)/u';
 
@@ -286,6 +305,14 @@ class ScriptValidator
             foreach (self::BANNED as $pattern => $reason) {
                 if (preg_match($pattern, $text, $match) === 1) {
                     $errors[] = "{$where} ({$locale}): not allowed - {$reason} (\"{$match[0]}\").";
+                }
+            }
+
+            if (str_ends_with($where, 'picture_prompt') || ($locale === 'en' && str_ends_with($where, ' alt'))) {
+                foreach (self::PICTURE_BANNED as $pattern => $reason) {
+                    if (preg_match($pattern, $text, $match) === 1) {
+                        $errors[] = "{$where}: not allowed - {$reason} (\"{$match[0]}\").";
+                    }
                 }
             }
 

@@ -155,6 +155,28 @@ as written there; if something must change, update `docs/API.md` first and note 
   allowed when stated neutrally. Enforced in the question-bank README rules, the AI generator
   prompt, reviewer guidance (Filament review page / handbook §8) and marketing rules (§10).
   Existing content is audited; borderline items are listed for Moe, not silently deleted.
+- **Picture and people rules (2026-12-23, Moe) — apply to EVERY picture and person shown (AI
+  lesson pictures, illustrations, store screenshots, marketing and ads, avatars, the Clan
+  characters):** Moe: "Remember that I do not want any woke, religious, or cult ideology in my app.
+  Everything should look natural. I don't want girls and females with Hijab. I don't want males
+  with etnic cloths or big beards. I don't want any aggressive face (unless it matches the
+  scenario). I don't want anything about sexuality or LGBTQ+. I don't want a black parent for a
+  white kid or vice versa." So:
+  - no woke, religious or cult ideology or symbols anywhere (no religious buildings, symbols,
+    rituals, prayer, flags or slogans of any movement);
+  - people look natural, in ordinary modern everyday clothes (t-shirts, sweaters, jeans, dresses,
+    jackets);
+  - no hijab, veil, turban or other religious head coverings (weather/safety gear such as winter
+    hats, sun hats and bike helmets is fine);
+  - no ethnic or traditional costumes;
+  - adult men are clean-shaven or have short trimmed stubble; no big beards;
+  - friendly, natural faces; no aggressive or angry expressions unless the scene calls for it;
+  - nothing about sexuality or LGBTQ+ (no rainbow/pride symbols, no couples as a message);
+  - members of one family in a picture share the same ethnicity and skin tone (no parent of one
+    ethnicity with a child of another).
+  Enforced in the lesson generator's picture house style and script prompt
+  (`ScriptPrompts`), the picture-prompt word check (`ScriptValidator`), the review checklists
+  (handbook §8.6, §10.2) and both repos' CLAUDE.md "Content rules".
 - **Partner (affiliate) instructions (2026-10-24, Moe: "add instructions for affiliate
   marketers too"):** a public `https://brainyclan.com/partners` page (en/fr, website style, no
   scripts) for influencers/affiliates: what Brainy Clan is (true claims only), how the program

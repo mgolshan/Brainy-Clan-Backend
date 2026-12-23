@@ -160,6 +160,82 @@ it('accepts a clean script, including 911 and ordinary words', function () {
         ->and(ScriptPrompts::HOUSE_STYLE)->toContain('no letters, no words, no numbers');
 });
 
+/**
+ * A clean 5-scene script whose scene 2 picture prompt (and optionally English alt text) is given.
+ *
+ * @return array<string, mixed>
+ */
+function lessonToolsScript(string $picturePrompt, ?string $altEn = null): array
+{
+    $scene = fn (int $i) => [
+        'caption' => ['en' => "Look both ways before you walk. Scene {$i}.", 'fr' => "Regarde des deux côtés avant de marcher. Scène {$i}."],
+        'picture_prompt' => $i === 2 ? $picturePrompt : 'A smiling boy of about eight in a blue t-shirt standing on a sidewalk.',
+        'alt' => ['en' => $i === 2 && $altEn !== null ? $altEn : 'A boy on a sidewalk.', 'fr' => 'Un garçon sur le trottoir.'],
+        'motion' => 'still',
+    ];
+    $question = [
+        'question' => ['en' => 'What do you do first?', 'fr' => 'Que fais-tu en premier?'],
+        'choices_en' => ['Look both ways', 'Run', 'Close your eyes', 'Jump'], 'choices_fr' => ['Regarder des deux côtés', 'Courir', 'Fermer les yeux', 'Sauter'],
+        'correct' => 'a', 'explanation' => ['en' => 'Looking keeps you safe.', 'fr' => 'Regarder te garde en sécurité.'], 'taught_in_scene' => 1,
+    ];
+
+    return [
+        'title' => ['en' => 'Crossing the street', 'fr' => 'Traverser la rue'],
+        'summary' => ['en' => 'Stop, look and listen.', 'fr' => 'Arrête, regarde et écoute.'],
+        'scenes' => array_map($scene, range(1, 5)),
+        'questions' => [$question, $question, $question],
+    ];
+}
+
+it('rejects picture prompts that break the picture and people rules', function (string $prompt, string $reason, ?string $alt = null) {
+    $result = app(ScriptValidator::class)->validate(lessonToolsScript($prompt, $alt), 5, 8);
+
+    expect($result['script'])->toBeNull()
+        ->and(implode(' ', $result['errors']))->toContain($reason);
+})->with([
+    'hijab' => ['A smiling girl in a hijab reading a blank book at a table.', 'head covering'],
+    'veil' => ['A woman wearing a veil walking with her daughter in a park.', 'head covering'],
+    'turban' => ['A man in a turban crossing a quiet street with his son.', 'head covering'],
+    'church' => ['A family walking past a church on a sunny morning.', 'religio'],
+    'temple' => ['Children visiting a temple on a sunny morning.', 'religious, cult'],
+    'praying' => ['A boy praying before he eats his lunch at the table.', 'religious, cult'],
+    'a cross' => ['A bedroom wall with a cross above a tidy bed.', 'religious, cult'],
+    'traditional clothes' => ['A grandmother in traditional clothes cooking soup.', 'ethnic or traditional clothing'],
+    'kimono' => ['A girl in a kimono watering plants in a garden.', 'ethnic or traditional clothing'],
+    'big beard' => ['A father with a big beard helping his son tie his shoes.', 'big beard'],
+    'aggressive face' => ['A man with an aggressive face shouting at a dog.', 'aggressive face'],
+    'pride flag' => ['A house with a pride flag in the window, sunny day.', 'sexuality or LGBTQ+'],
+    'mixed-race family' => ['A mixed-race family having a picnic on the grass.', 'mixed-ethnicity family'],
+    'alt text' => ['A girl and her mother walking in a park on a sunny day.', 'head covering', 'A girl and her mother in a headscarf.'],
+]);
+
+it('allows ordinary picture prompts, including crossing the street', function (string $prompt) {
+    $result = app(ScriptValidator::class)->validate(lessonToolsScript($prompt), 5, 8);
+
+    expect($result['errors'])->toBe([]);
+})->with([
+    'A boy of about eight in a red hoodie and jeans waiting to cross the street at a crosswalk with his father, both with light skin.',
+    'Children sitting cross-legged on a classroom rug, smiling.',
+    'A girl and her father getting ready to cross with the green light, holding hands.',
+    'A praying mantis on a green leaf in a sunny garden.',
+    'A girl in a winter hat and a warm jacket building a snowman with her mother.',
+    'A clean-shaven father and his daughter riding bikes with helmets in a park.',
+    'Kids looking at a rainbow in the sky after the rain.',
+]);
+
+it('puts the picture and people rules in every picture prompt and in the script instructions', function () {
+    expect((new ScriptPrompts)->picturePrompt('A girl watering plants.'))
+        ->toContain('ordinary modern casual clothes')
+        ->toContain('no head coverings except weather or safety gear')
+        ->toContain('clean-shaven or have short trimmed stubble')
+        ->toContain('all members of one family share the same ethnicity and skin tone')
+        ->toContain('never angry or aggressive faces');
+
+    expect((new ScriptPrompts)->instructions())
+        ->toContain('No religious, cult or ideological content or symbols at all')
+        ->toContain('hijab, veil, turban');
+});
+
 it('waits out a per-minute Gemini rate limit, using the suggested delay', function () {
     Sleep::fake();
     config(['ai.providers.gemini.key' => 'k']);

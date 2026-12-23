@@ -807,7 +807,8 @@ by AI and **always reviewed by a human before publishing** (same approval rule a
    the model gets the problems back (up to 3 tries).
 2. **Pictures**: Gemini (`image_model`, default `gemini-nano-banana-3`, 16:9, 1K) with one house
    style appended to every prompt (`ScriptPrompts::HOUSE_STYLE`: flat cartoon, soft colours, no
-   text/letters/numbers/logos, no real people, nothing scary). Scene 1's picture is sent as a
+   text/letters/numbers/logos, no real people, nothing scary, plus the picture and people rules
+   below). Scene 1's picture is sent as a
    reference for the others (same characters). Stored as WebP 1280×720 (~60–150 KB) plus a
    480×270 thumbnail, on the `media` disk under content-hashed paths.
 3. **Narration**: Gemini TTS (`tts_model`, default `gemini-3.8-flash-tts`, voice `Sulafat`
@@ -833,15 +834,32 @@ Progress, errors, model ids, prompt version and call/token counts are in the les
   missing parts.
 - Lesson edit page: per scene **Regenerate picture** (from the saved picture prompt) and
   **Regenerate narration** (en, fr or both, from the saved caption); per lesson **Regenerate all
-  narration**, **Resume generation** and **Approve AI questions** (human reviewer only: publishes
-  the lesson's draft questions; players see them only once the lesson is published).
+  narration**, **Resume generation**, **Approve AI questions** (human reviewer only: publishes
+  the lesson's draft questions; players see them only once the lesson is published) and
+  **Publish lesson and questions** (one step: publishes the draft questions and the lesson
+  together; the modal says how many questions; if the lesson fails the publishing rule, e.g. a
+  scene without a picture, nothing changes, questions included). The same action is on each row
+  of the Lessons list and as a bulk action (each selected lesson on its own; failing ones are
+  listed and left unchanged). The plain **Publish** button still needs published questions.
 
 **Review checklist (before a human publishes)**: read every caption and question in both
 languages against §8.3 and the brief (facts, age, tone, fr-CA vocabulary, "tu"); look at every
-picture (no text or letters, natural hands, no brands, matches the caption); play a few clips;
+picture (no text or letters, natural hands, no brands, matches the caption, and the picture and
+people rules below); play a few clips;
 check the length column (30–180 s). Fix text in the edit form, then regenerate that scene's
 narration; regenerate a bad picture (edit its prompt first if needed). Then approve the
-questions and publish the lesson.
+questions and publish the lesson (or use **Publish lesson and questions** for both at once).
+
+**Picture and people rules (binding, PLAN.md decision "Picture and people rules", Moe
+2026-12-23)** — for every lesson picture, illustration, screenshot, ad and avatar: no woke,
+religious or cult ideology or symbols (no places of worship, prayer, religious symbols, movement
+flags); people look natural in ordinary modern clothes; no hijab, veil, turban or other religious
+head coverings (winter hats, sun hats, bike helmets are fine); no ethnic or traditional costumes;
+men clean-shaven or with short stubble, no big beards; friendly, natural faces (no aggressive
+expressions unless the scene calls for it); nothing about sexuality or LGBTQ+; members of one
+family share the same ethnicity and skin tone. The house style tells the image model these rules
+and `ScriptValidator` rejects picture prompts that name them; a picture that still breaks one is
+regenerated (edit its prompt first) before publishing.
 
 **Keys and costs**: `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (names only). Gemini image generation
 needs a billed project (Tier 1); the free tier allows no images and 10 TTS requests a day. A
@@ -970,6 +988,8 @@ family time and calm.
   real app screenshots, worlds gallery, How it works, categories, Meet the Clan, Brain games,
   Family chat, Safe for kids, plans. No cookies/trackers/external hosts, ≤ 2.5 MB. Copy changes go
   to Moe as an issue.
+- Every picture of people (screenshots, ads, social posts, the Clan art) follows the picture and
+  people rules (§8.6, PLAN.md "Picture and people rules").
 - Mascot "Ollie" and the Clan characters: **awaiting Moe's approval** — don't use them in paid
   ads before approval; the Clan art is a placeholder until an illustrator redraws it.
 

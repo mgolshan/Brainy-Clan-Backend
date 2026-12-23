@@ -66,6 +66,10 @@ nonogram titles) — see `docs/PLAN.md` decisions "Mission" and "Content neutral
 - No misinformation (rules 1, 2 and 10 below).
 - No sexual content and no content about sexuality or gender identity topics.
 - No religion (beliefs, practices or figures are not quiz topics).
+- Pictures and people (image items, lesson pictures, any illustration): follow `docs/PLAN.md` "Picture and people
+  rules" (Moe 2026-12-23) — no woke, religious or cult symbols; natural people in ordinary modern clothes; no hijab
+  or other religious head coverings; no ethnic/traditional costumes; men without big beards; friendly faces; nothing
+  about sexuality or LGBTQ+; one family shares the same ethnicity and skin tone. Item texts never ask for these either.
 - Plain, well-established historical facts stay allowed when stated neutrally (who, what, when), without praise or
   condemnation. Borderline items are listed for Moe, not silently deleted.
 

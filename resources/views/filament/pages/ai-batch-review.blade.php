@@ -32,6 +32,7 @@
             <li>No hate: nothing demeaning about any group, nationality, body or ability; no stereotypes.</li>
             <li>Child-safe: no violence detail, gore or scary content; history stated plainly (who, what, when).</li>
             <li>Positive and kind tone; the explanation teaches something; original text or public-domain quotes only.</li>
+            <li>Pictures and people: no religious, cult or ideological symbols; ordinary modern clothes (no hijab or religious head coverings, no ethnic costumes); men without big beards; friendly faces; one family shares the same ethnicity and skin tone.</li>
         </ul>
     </x-filament::section>
 

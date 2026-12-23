@@ -23,6 +23,8 @@ class EditLesson extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            LessonResource::publishWithQuestionsAction()->record($this->getRecord())
+                ->after(fn () => $this->refreshFormData(['status'])),
             ...LessonGenerationActions::editHeaderActions(),
             LessonResource::previewAction()->record($this->getRecord()),
             DeleteAction::make(),
@@ -45,7 +47,10 @@ class EditLesson extends EditRecord
                 $record->unsetRelation('scenes')->unsetRelation('questions');
                 app(ChangeLessonStatus::class)->handle($record, $status);
             } catch (ValidationException $exception) {
-                throw ValidationException::withMessages(['data.status' => $exception->validator->errors()->get('status')]);
+                $messages = $exception->validator->errors()->get('status');
+                $hint = trim(LessonResource::draftQuestionsHint($record));
+
+                throw ValidationException::withMessages(['data.status' => $hint === '' ? $messages : [...$messages, $hint]]);
             }
         }
 

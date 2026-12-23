@@ -4,8 +4,8 @@ namespace App\Modules\Lessons\Generation\Filament;
 
 use App\Filament\Pages\AiLessonGenerator;
 use App\Filament\Support\StaffAccess;
-use App\Modules\Content\Actions\SaveContentItem;
 use App\Modules\Content\Models\ContentItem;
+use App\Modules\Lessons\Actions\ApproveLessonQuestions;
 use App\Modules\Lessons\Generation\Jobs\GenerateLessonJob;
 use App\Modules\Lessons\Generation\Jobs\RegenerateLessonMediaJob;
 use App\Modules\Lessons\Generation\LessonGenerator;
@@ -142,18 +142,13 @@ class LessonGenerationAdminActions
     }
 
     /**
-     * Publishes the lesson's draft questions; returns how many.
+     * Publishes the lesson's draft questions; returns how many (ApproveLessonQuestions).
      */
     public static function approveQuestions(Lesson $lesson): int
     {
-        $save = app(SaveContentItem::class);
-        $items = $lesson->questions()->where('status', ContentItem::STATUS_DRAFT)->get();
+        $user = StaffAccess::user();
 
-        foreach ($items as $item) {
-            $save->handle(['status' => ContentItem::STATUS_PUBLISHED, 'reviewed_by' => auth()->id()], $item);
-        }
-
-        return $items->count();
+        return app(ApproveLessonQuestions::class)->handle($lesson, $user?->id);
     }
 
     private static function canGenerate(Lesson $lesson): bool

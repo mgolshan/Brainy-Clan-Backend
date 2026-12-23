@@ -8,13 +8,18 @@ use App\Filament\Resources\Lessons\Pages\ListLessons;
 use App\Filament\Resources\Lessons\RelationManagers\QuestionsRelationManager;
 use App\Filament\Support\ReadOnlyForSupport;
 use App\Filament\Support\StaffAccess;
+use App\Modules\Content\Models\ContentItem;
+use App\Modules\Lessons\Actions\ApproveLessonQuestions;
 use App\Modules\Lessons\Actions\ChangeLessonStatus;
+use App\Modules\Lessons\Actions\PublishLessonWithQuestions;
 use App\Modules\Lessons\Models\Lesson;
 use App\Modules\Lessons\Models\LessonCategory;
 use App\Modules\Lessons\Models\LessonScene;
 use App\Modules\Lessons\Support\MediaUrl;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -34,6 +39,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -58,6 +65,8 @@ class LessonResource extends Resource
     protected static ?int $navigationSort = 2;
 
     protected static ?string $recordTitleAttribute = 'slug';
+
+    public const string PUBLISH_WITH_QUESTIONS_LABEL = 'Publish lesson and questions';
 
     public const array MOTION_LABELS = [
         'zoom_in' => 'Zoom in',
@@ -165,7 +174,23 @@ class LessonResource extends Resource
                     ->visible(fn (Lesson $record): bool => $record->status !== Lesson::STATUS_PUBLISHED)
                     ->authorize(fn (): bool => StaffAccess::isAdmin())
                     ->action(fn (Lesson $record) => self::publish($record)),
+                self::publishWithQuestionsAction(),
                 EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('publishWithQuestions')
+                        ->label('Publish lessons and questions')
+                        ->icon(Heroicon::OutlinedCheckBadge)
+                        ->color('success')
+                        ->authorize(fn (): bool => StaffAccess::isAdmin())
+                        ->requiresConfirmation()
+                        ->modalDescription(fn (Collection $records): string => 'Publishes each selected lesson together with its draft questions ('
+                            .ContentItem::query()->whereIn('lesson_id', $records->modelKeys())->where('status', ContentItem::STATUS_DRAFT)->count()
+                            .' draft question(s) in all). A lesson that cannot be published (e.g. a scene without a picture) is left unchanged, questions included.')
+                        ->action(fn (Collection $records) => self::publishManyWithQuestions($records))
+                        ->deselectRecordsAfterCompletion(),
+                ]),
             ]);
     }
 
@@ -203,14 +228,15 @@ class LessonResource extends Resource
     }
 
     /**
-     * Publishes through the publishing rule; a refusal becomes a danger notification listing the problems.
+     * Publishes through the publishing rule; a refusal becomes a danger notification listing the
+     * problems (with a pointer to "Publish lesson and questions" when draft questions are waiting).
      */
     public static function publish(Lesson $lesson): bool
     {
         try {
             app(ChangeLessonStatus::class)->handle($lesson, Lesson::STATUS_PUBLISHED);
         } catch (ValidationException $exception) {
-            Notification::make()->title('Not published')->body(implode(' ', $exception->validator->errors()->all()))->danger()->persistent()->send();
+            Notification::make()->title('Not published')->body(implode(' ', $exception->validator->errors()->all()).self::draftQuestionsHint($lesson))->danger()->persistent()->send();
 
             return false;
         }
@@ -218,6 +244,86 @@ class LessonResource extends Resource
         Notification::make()->title('Published')->success()->send();
 
         return true;
+    }
+
+    /**
+     * " Tip: ..." when the lesson has draft questions, else "".
+     */
+    public static function draftQuestionsHint(Lesson $lesson): string
+    {
+        $drafts = app(ApproveLessonQuestions::class)->draftCount($lesson);
+
+        return $drafts > 0
+            ? " Tip: this lesson has {$drafts} draft question(s); use \"".self::PUBLISH_WITH_QUESTIONS_LABEL.'" to publish them and the lesson in one step.'
+            : '';
+    }
+
+    /**
+     * "Publish lesson and questions" (lesson row and edit page): publishes the draft questions and
+     * the lesson in one transaction (PublishLessonWithQuestions). Admins only.
+     */
+    public static function publishWithQuestionsAction(): Action
+    {
+        return Action::make('publishWithQuestions')
+            ->label(self::PUBLISH_WITH_QUESTIONS_LABEL)
+            ->icon(Heroicon::OutlinedCheckBadge)
+            ->color('success')
+            ->requiresConfirmation()
+            ->modalDescription(fn (Lesson $record): string => 'Publishes '.app(ApproveLessonQuestions::class)->draftCount($record)
+                .' draft question(s) (English and French) and then the lesson. If the lesson cannot be published (e.g. a scene without a picture), nothing changes, questions included.')
+            ->visible(fn (Lesson $record): bool => $record->status !== Lesson::STATUS_PUBLISHED)
+            ->authorize(fn (): bool => StaffAccess::isAdmin())
+            ->action(fn (Lesson $record) => self::publishWithQuestions($record));
+    }
+
+    public static function publishWithQuestions(Lesson $lesson): bool
+    {
+        try {
+            $count = app(PublishLessonWithQuestions::class)->handle($lesson, StaffAccess::user()?->id);
+        } catch (ValidationException $exception) {
+            Notification::make()->title('Not published')->body(implode(' ', $exception->validator->errors()->all()).' Nothing was changed.')->danger()->persistent()->send();
+
+            return false;
+        }
+
+        Notification::make()->title('Published')->body("The lesson and {$count} question(s) are published.")->success()->send();
+
+        return true;
+    }
+
+    /**
+     * @param  Collection<int, covariant Model>  $records
+     */
+    public static function publishManyWithQuestions(Collection $records): void
+    {
+        $publish = app(PublishLessonWithQuestions::class);
+        $reviewer = StaffAccess::user()?->id;
+        $published = 0;
+        $questions = 0;
+        $failed = [];
+
+        foreach ($records as $lesson) {
+            if (! $lesson instanceof Lesson || $lesson->status === Lesson::STATUS_PUBLISHED) {
+                continue;
+            }
+
+            try {
+                $questions += $publish->handle($lesson, $reviewer);
+                $published++;
+            } catch (ValidationException $exception) {
+                $failed[] = $lesson->slug.': '.implode(' ', $exception->validator->errors()->all());
+            }
+        }
+
+        $notification = Notification::make()->title("{$published} lesson(s) and {$questions} question(s) published");
+
+        if ($failed === []) {
+            $notification->success()->send();
+
+            return;
+        }
+
+        $notification->body(count($failed).' not published (left unchanged): '.implode(' | ', $failed))->warning()->persistent()->send();
     }
 
     public static function audioPlayer(mixed $path, string $label): HtmlString
