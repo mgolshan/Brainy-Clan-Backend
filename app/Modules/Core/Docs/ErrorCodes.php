@@ -61,6 +61,7 @@ final class ErrorCodes
         'round_content_unavailable' => ['status' => 409, 'meaning' => 'No family-round questions fit that player (body has `member_id`)'],
         'round_turn_mismatch' => ['status' => 409, 'meaning' => 'That family-round item is not the current turn'],
         'round_not_active' => ['status' => 409, 'meaning' => 'The family round is completed or abandoned'],
+        'lesson_locked' => ['status' => 403, 'meaning' => 'That Watch & Learn lesson is beyond the plan\'s lesson limits; body has `lesson`'],
     ];
 
     public static function status(string $code): int

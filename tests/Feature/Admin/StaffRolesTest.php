@@ -358,7 +358,7 @@ it('gives every custom page an explicit access rule', function () {
 
     // Support may preview content; the AI generator pages are admin-only. A new page must be added here.
     expect($pages->mapWithKeys(fn (string $page): array => [class_basename($page) => $page::canAccess()])->sortKeys()->all())
-        ->toBe(['AiBatchGenerator' => false, 'AiBatchReview' => false, 'ContentPreview' => true, 'Dashboard' => true, 'MonthlyPayouts' => false]);
+        ->toBe(['AiBatchGenerator' => false, 'AiBatchReview' => false, 'AiLessonGenerator' => false, 'ContentPreview' => true, 'Dashboard' => true, 'MonthlyPayouts' => false]);
 });
 
 it('shows support the dashboard without the AI review list or Horizon links', function () {

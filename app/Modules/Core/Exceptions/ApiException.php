@@ -13,7 +13,7 @@ class ApiException extends RuntimeException
 {
     /**
      * @param  array<string, list<string>>|null  $errors
-     * @param  array<string, int|string>  $extra  additional body fields (e.g. `retry_after`)
+     * @param  array<string, mixed>  $extra  additional body fields (e.g. `retry_after`)
      * @param  array<string, string>  $headers
      */
     public function __construct(
@@ -345,9 +345,20 @@ class ApiException extends RuntimeException
     }
 
     /**
+     * A Watch & Learn lesson beyond the plan's lesson limits (docs/API.md "Lessons"). The body
+     * carries `lesson` (the Lesson object, without scenes) so the app can show the upgrade hint.
+     *
+     * @param  array<string, mixed>|null  $lesson
+     */
+    public static function lessonLocked(?array $lesson = null): self
+    {
+        return new self('lesson_locked', 'This video is part of a paid plan.', 403, extra: $lesson !== null ? ['lesson' => $lesson] : []);
+    }
+
+    /**
      * The same error with more body fields (e.g. a family round adds `member_id` to the `pin_*` errors).
      *
-     * @param  array<string, int|string>  $extra
+     * @param  array<string, mixed>  $extra
      */
     public function withExtra(array $extra): self
     {

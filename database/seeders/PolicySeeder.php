@@ -136,6 +136,8 @@ class PolicySeeder extends Seeder
             ['tier', 'free', 'chat.retention_days', 7, 'Free tier: family chat messages are deleted after this many days.'],
             ['tier', 'free', 'chat.modes_allowed', false, 'Free tier: chat modes (announcements only, chat off) are a Classroom tool.'],
             ['tier', 'free', 'shared_devices.max', 3, 'Free tier: family devices (shared tablets with the "Who\'s playing?" picker).'],
+            ['tier', 'free', 'lessons.max_categories', 2, 'Free tier: first 2 lesson categories open (Watch & Learn).'],
+            ['tier', 'free', 'lessons.max_lessons_per_category', 3, 'Free tier: first 3 lessons of each open category (Watch & Learn).'],
 
             ['tier', 'family', 'limits.max_members', 6, 'Family plan: up to 6 members (parents + kids).'],
             ['tier', 'family', 'limits.max_adults', null, 'Family plan: no limit on adult members (null); the member limit applies.'],
@@ -146,6 +148,8 @@ class PolicySeeder extends Seeder
             ['tier', 'family', 'chat.retention_days', 365, 'Family plan: family chat messages are deleted after this many days.'],
             ['tier', 'family', 'chat.modes_allowed', false, 'Family plan: chat modes (announcements only, chat off) are a Classroom tool.'],
             ['tier', 'family', 'shared_devices.max', 3, 'Family plan: family devices (shared tablets with the "Who\'s playing?" picker).'],
+            ['tier', 'family', 'lessons.max_categories', null, 'Family plan: every lesson category open (null).'],
+            ['tier', 'family', 'lessons.max_lessons_per_category', null, 'Family plan: every lesson open (null).'],
 
             ['tier', 'big_clan', 'limits.max_members', 12, 'Big Clan plan: up to 12 members (grandparents, cousins, homeschool groups).'],
             ['tier', 'big_clan', 'limits.max_adults', null, 'Big Clan plan: no limit on adult members (null); the member limit applies.'],
@@ -156,6 +160,8 @@ class PolicySeeder extends Seeder
             ['tier', 'big_clan', 'chat.retention_days', 365, 'Big Clan plan: family chat messages are deleted after this many days.'],
             ['tier', 'big_clan', 'chat.modes_allowed', false, 'Big Clan plan: chat modes (announcements only, chat off) are a Classroom tool.'],
             ['tier', 'big_clan', 'shared_devices.max', 5, 'Big Clan plan: family devices (shared tablets with the "Who\'s playing?" picker).'],
+            ['tier', 'big_clan', 'lessons.max_categories', null, 'Big Clan plan: every lesson category open (null).'],
+            ['tier', 'big_clan', 'lessons.max_lessons_per_category', null, 'Big Clan plan: every lesson open (null).'],
 
             ['tier', 'classroom', 'limits.max_members', 37, 'Classroom plan: 1 teacher + 1 co-teacher + 35 students.'],
             ['tier', 'classroom', 'limits.max_adults', 2, 'Classroom plan: 2 adult seats (teacher + co-teacher); everyone else is a student.'],
@@ -167,6 +173,8 @@ class PolicySeeder extends Seeder
             ['tier', 'classroom', 'chat.modes_allowed', true, 'Classroom plan: the teacher can set the chat to announcements only or turn it off.'],
             ['tier', 'classroom', 'sign_in_codes.card_ttl_days', 14, 'Classroom plan: days a printed sign-in code card stays valid (one-time use).'],
             ['tier', 'classroom', 'shared_devices.max', 40, 'Classroom plan: class devices (shared tablets with the "Who\'s playing?" picker).'],
+            ['tier', 'classroom', 'lessons.max_categories', null, 'Classroom plan: every lesson category open (null).'],
+            ['tier', 'classroom', 'lessons.max_lessons_per_category', null, 'Classroom plan: every lesson open (null).'],
         ];
     }
 }

@@ -709,6 +709,13 @@
                         ? 'Pas besoin d’un appareil par personne : sur un appareil familial, chacun touche son image et tape son code PIN. Ses points, ses objectifs et son chat restent à lui. Ou lancez une partie en famille et passez-vous la tablette.'
                         : 'No need for a device each: on a family device, everyone taps their picture and types their PIN. Their points, goals and chat stay their own. Or start a family round and pass the tablet around.' }}</p>
                 </li>
+                <li>
+                    <img src="/images/site/clan/turtle.svg" alt="" width="56" height="56" loading="lazy">
+                    <h3>{{ $fr ? 'Regarde et apprends' : 'Watch & Learn' }}</h3>
+                    <p>{{ $fr
+                        ? 'De courtes vidéos en images, racontées en français ou en anglais : le corps humain, les animaux, l’espace, la sécurité et plus. Quelques questions à la fin pour retenir l’essentiel.'
+                        : 'Short narrated picture videos in English or French: the human body, animals, space, staying safe and more. A few questions at the end help the key ideas stick.' }}</p>
+                </li>
             </ul>
         </div>
     </section>

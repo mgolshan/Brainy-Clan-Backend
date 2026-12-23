@@ -140,6 +140,7 @@ class PickContentItems
             ->whereIn('content_items.category_id', $this->tree->subtreeIds($categoryId))
             ->whereIn('content_items.type_key', $this->registry->activeKeys());
 
+        ContentItem::whereNotLessonQuestion($query);
         ContentItem::whereAvailableInLocale($query, $locale);
 
         if ($age !== null) {

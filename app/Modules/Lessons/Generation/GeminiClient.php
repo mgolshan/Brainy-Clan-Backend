@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Modules\Lessons\Generation;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+use RuntimeException;
+
+/**
+ * Gemini REST calls of the lesson generator (Interactions endpoint, `v1beta`), with Laravel's HTTP
+ * client so tests use Http::fake():
+ * - picture(): image generation (aistudio.google.com/docs/image-generation), 16:9.
+ * - speech(): text-to-speech (aistudio.google.com/docs/speech-generation): one prebuilt voice, the
+ *   delivery style as `speech_metadata` so it is never read aloud. Returns WAV or raw PCM
+ *   (16-bit, 24 kHz, mono); NarrationEncoder turns either into MP3.
+ * The API key is config('ai.providers.gemini.key') (GEMINI_API_KEY) and never logged.
+ */
+class GeminiClient
+{
+    public static function isConfigured(): bool
+    {
+        return filled(config('ai.providers.gemini.key'));
+    }
+
+    /**
+     * @param  string|null  $referencePng  optional reference picture (same characters and style)
+     * @return array{bytes: string, mime: string, usage: array<string, int>}
+     */
+    public function picture(string $prompt, ?string $referencePng = null): array
+    {
+        $input = [['type' => 'text', 'text' => $prompt]];
+
+        if ($referencePng !== null) {
+            $input[] = ['type' => 'image', 'mime_type' => 'image/png', 'data' => base64_encode($referencePng)];
+        }
+
+        $data = $this->post([
+            'model' => (string) config('lessons.generation.image_model'),
+            'store' => false,
+            'input' => $input,
+            'response_format' => [
+                'type' => 'image',
+                'mime_type' => 'image/png',
+                'aspect_ratio' => '16:9',
+                'image_size' => (string) config('lessons.generation.image_size', '1K'),
+            ],
+        ], (int) config('lessons.generation.image_timeout', 150));
+
+        $block = $this->outputBlock($data, 'image');
+        $bytes = base64_decode((string) ($block['data'] ?? ''), true);
+
+        if ($bytes === false || $bytes === '') {
+            throw new RuntimeException('Gemini returned no picture'.$this->finishReason($data).'.');
+        }
+
+        return ['bytes' => $bytes, 'mime' => (string) ($block['mime_type'] ?? 'image/png'), 'usage' => $this->usage($data)];
+    }
+
+    /**
+     * @return array{bytes: string, mime: string, usage: array<string, int>}
+     */
+    public function speech(string $text, string $voice, string $style): array
+    {
+        $data = $this->post([
+            'model' => (string) config('lessons.generation.tts_model'),
+            'store' => false,
+            'input' => [[
+                'type' => 'user_input',
+                'content' => [[
+                    'type' => 'text',
+                    'text' => $text,
+                    'annotations' => [['type' => 'speech_metadata', 'style' => $style]],
+                ]],
+            ]],
+            'response_format' => ['type' => 'audio'],
+            'generation_config' => ['speech_config' => [['voice' => $voice]]],
+        ], (int) config('lessons.generation.tts_timeout', 90));
+
+        $block = $this->outputBlock($data, 'audio');
+        $bytes = base64_decode((string) ($block['data'] ?? ''), true);
+
+        if ($bytes === false || $bytes === '') {
+            throw new RuntimeException('Gemini returned no audio'.$this->finishReason($data).'.');
+        }
+
+        return ['bytes' => $bytes, 'mime' => (string) ($block['mime_type'] ?? 'audio/wav'), 'usage' => $this->usage($data)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
+    private function post(array $body, int $timeout): array
+    {
+        if (! self::isConfigured()) {
+            throw new RuntimeException('Gemini is not configured (GEMINI_API_KEY).');
+        }
+
+        $waits = 0;
+
+        while (true) {
+            try {
+                $response = $this->client($timeout)->post('interactions', $body);
+            } catch (ConnectionException $e) {
+                throw new RuntimeException('Gemini connection error: '.$e->getMessage(), previous: $e);
+            }
+
+            if ($response->status() !== 429) {
+                break;
+            }
+
+            // Rate limited: a per-minute limit is waited out (the delay Gemini suggests, with a floor
+            // and a cap), a limit of zero or a daily quota is reported at once (resume later).
+            $message = $this->errorMessage($response);
+            $maxWaits = (int) config('lessons.generation.rate_limit_waits', 4);
+
+            if ($waits >= $maxWaits || preg_match('/per[ _]day|limit: 0\b/i', $message) === 1) {
+                throw new GeminiQuotaException('Gemini quota reached (429): '.$message);
+            }
+
+            $waits++;
+            Sleep::for($this->retryDelaySeconds($response, $waits))->seconds();
+        }
+
+        if ($response->failed()) {
+            throw new RuntimeException('Gemini error '.$response->status().': '.$this->errorMessage($response));
+        }
+
+        $data = $response->json();
+
+        if (! is_array($data)) {
+            throw new RuntimeException('Gemini returned an unreadable answer.');
+        }
+
+        return $data;
+    }
+
+    private function client(int $timeout): PendingRequest
+    {
+        return Http::baseUrl(rtrim((string) config('lessons.generation.gemini_url'), '/'))
+            ->withHeaders(['x-goog-api-key' => (string) config('ai.providers.gemini.key')])
+            ->acceptJson()
+            ->asJson()
+            ->connectTimeout(15)
+            ->timeout($timeout)
+            ->retry(2, 3000, fn ($exception) => $exception instanceof ConnectionException
+                || ($exception instanceof RequestException && in_array($exception->response->status(), [500, 502, 503, 504], true)), throw: false);
+    }
+
+    /**
+     * Seconds to wait after a 429: Gemini's RetryInfo `retryDelay` ("37s") when given, else a growing
+     * backoff; at least 5 s and at most 90 s.
+     */
+    private function retryDelaySeconds(Response $response, int $attempt): int
+    {
+        foreach ((array) $response->json('error.details', []) as $detail) {
+            if (is_array($detail) && is_string($detail['retryDelay'] ?? null) && preg_match('/^(\d+(?:\.\d+)?)s$/', $detail['retryDelay'], $m) === 1) {
+                return (int) min(90, max(5, ceil((float) $m[1]) + 1));
+            }
+        }
+
+        return min(90, 15 * $attempt);
+    }
+
+    /**
+     * The first content block of that type in the interaction's output steps.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function outputBlock(array $data, string $type): array
+    {
+        foreach ((array) ($data['steps'] ?? []) as $step) {
+            foreach ((array) (is_array($step) ? ($step['content'] ?? []) : []) as $block) {
+                if (is_array($block) && ($block['type'] ?? null) === $type && filled($block['data'] ?? null)) {
+                    return $block;
+                }
+            }
+        }
+
+        foreach ((array) ($data['outputs'] ?? []) as $block) {
+            if (is_array($block) && ($block['type'] ?? null) === $type && filled($block['data'] ?? null)) {
+                return $block;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, int>
+     */
+    private function usage(array $data): array
+    {
+        $usage = (array) ($data['usage'] ?? []);
+
+        return array_filter([
+            'input_tokens' => (int) ($usage['total_input_tokens'] ?? 0),
+            'output_tokens' => (int) ($usage['total_output_tokens'] ?? 0),
+            'thought_tokens' => (int) ($usage['total_thought_tokens'] ?? 0),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function finishReason(array $data): string
+    {
+        $text = '';
+
+        foreach ((array) ($data['steps'] ?? []) as $step) {
+            foreach ((array) (is_array($step) ? ($step['content'] ?? []) : []) as $block) {
+                if (is_array($block) && ($block['type'] ?? null) === 'text' && is_string($block['text'] ?? null)) {
+                    $text .= ' '.$block['text'];
+                }
+            }
+        }
+
+        $status = is_string($data['status'] ?? null) ? $data['status'] : null;
+
+        return ($status !== null ? " (status {$status})" : '').($text !== '' ? ': '.mb_strimwidth(trim($text), 0, 300, '…') : '');
+    }
+
+    private function errorMessage(Response $response): string
+    {
+        $message = $response->json('error.message');
+
+        return is_string($message) ? mb_strimwidth($message, 0, 500, '…') : mb_strimwidth($response->body(), 0, 300, '…');
+    }
+}

@@ -35,6 +35,7 @@ Milestones are defined in `docs/PLAN.md`.
 | B13 Shared devices and profile PINs (2026-12-12) | Done (backend) | Profile PINs (4–8 digits, hashed, `managed_by`), per-member lockout 5/15/60 min + 30/h per device, `PUT /me/pin` (fresh-token rule), admin set/clear, shared devices CRUD (adult admin, tier limit, key shown once, SHA-256 stored), picker / switch / teacher-PIN setup with `X-Shared-Device-Key`, key on `/auth/login|social|code`, one member per device, 12 h profile tokens, Member `pin`, AuthPayload + `/me` `shared_device`, Policy `shared_devices`, admin "Family devices" list + Turn off, export, scrubber |
 | FTUE warm-up game (2026-12-12) | Done | `POST /play/sessions { mode: "warmup" }`: `play.warmup_items` (2) easy multiple-choice items in a server-picked category, completed after the last answer, counts normally, completes `first_game`; 409 `warmup_unavailable` once the first game is done; session `mode` |
 | Family round "Pass the tablet" (2026-12-13) | Done (backend) | `POST /family-rounds`, `GET /family-rounds/current`, `GET /family-rounds/{round}`, answers, abandon: 2–6 players on one device, one hidden `family_round` play session per player (own points, streak, goals, leaderboard, worlds, `first_game`), picker PIN rules with `member_id` on `pin_*`, round-robin turns, Mix spread over categories, hourly idle abandon, no `family_activity` push, Policy `family_round` (`family_round.max_players` 6), constant queries |
+| Watch & Learn lessons (2026-12-22) | Done (backend); media waiting on Gemini billing | Lesson categories, lessons, scenes; 6 endpoints (categories, lists, featured, detail, start, member history), `lessons` policy (free 2 categories × 3 lessons), lesson play sessions (no fail, points on first completion only, practice runs), 30–180 s publish rule, Filament Lessons group + AI lesson generator (Claude script, Gemini pictures and narration, ffmpeg), SeaweedFS + nginx CDN locally, Cloudflare R2 + CDN in production; 30 starter scripts written, pictures and narration need Gemini Tier 1 |
 
 ## Next up
 
@@ -395,6 +396,13 @@ curl http://localhost:8080/api/v1/health
 - Production image: see `docs/DEPLOY.md` "Local test of the production image"; backups: DEPLOY.md section 9.
 
 ## Log
+
+### 2026-12-22 Watch & Learn lessons (Moe: "Start implementing. We can have at least 30 illustrated videos for the starter.")
+- **Contract:** API.md "Lessons ("Watch & Learn", contract 2026-12-22)" (coordinator), with a "Built (2026-12-22)" note (game sessions keep `normal`/`warmup` modes, `content_category_id` for goals, 422 for a lesson with no questions).
+- **Decisions (Moe):** illustrated, narrated lessons instead of AI video; media stored in S3-compatible storage and read only through a CDN (Cloudflare R2 + cdn.brainyclan.com; DigitalOcean Spaces as the alternative); lessons 30–180 s; Play tab renamed Learn with Games | Videos.
+- **Local media:** SeaweedFS 4.59 + nginx "cdn" on localhost:8091 (MinIO no longer publishes community images).
+- **Generation:** `lessons:generate` and the admin AI lesson generator; script model `claude-opus-5-6` (checked against the models overview), pictures `gemini-nano-banana-3`, narration `gemini-3.8-flash-tts` (voice Sulafat). All 30 starter scripts and questions written and reviewed (en + fr-CA); pictures and narration are blocked until the Gemini key has billing (free tier: 0 images, 10 TTS a day). Then `docker compose exec app php artisan lessons:generate --all` fills only what is missing; lessons stay in review for Moe.
+- **Tests:** full suite 1720 passed, 1 skipped (EXIT=0). Frontend 102 suites / 1688 tests (commit 4c3b7f2).
 
 ### 2026-12-13 Family round "Pass the tablet" (Moe: "You can build it now")
 - **Contract:** API.md "Family round ("Pass the tablet", contract 2026-12-13)" (coordinator), now with "Built

@@ -16,7 +16,7 @@ class FindCurrentSession
     {
         $session = PlaySession::query()
             ->where('member_id', $member->id)
-            ->outsideFamilyRounds()
+            ->games()
             ->whereIn('status', PlaySession::UNFINISHED_STATUSES)
             ->orderByDesc('started_at')
             ->orderByDesc('id')

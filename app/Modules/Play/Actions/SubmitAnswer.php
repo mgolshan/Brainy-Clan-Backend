@@ -85,7 +85,13 @@ class SubmitAnswer
         }
 
         $isCorrect = $handler->check($content, $response);
-        $points = $isCorrect && ! $item->is_redemption ? $item->points : 0;
+        // A lesson run after the first completion is practice: no points (docs/API.md "Lessons").
+        $points = $isCorrect && ! $item->is_redemption && ! $session->practice ? $item->points : 0;
+
+        if ($points > 0 && $session->isLesson() && $this->lessonQuestionAlreadyScored($session, $content->lesson_position)) {
+            // An earlier (abandoned) run of this lesson already earned this question's points.
+            $points = 0;
+        }
 
         $item->forceFill([
             'response' => $response,
@@ -109,7 +115,7 @@ class SubmitAnswer
         AnswerSubmitted::dispatch($item->id, $session->id, $session->family_id, $session->member_id, $item->content_item_id !== null ? $content->category_id : ($item->category_id ?? $session->category_id), $isCorrect, $points, $item->is_redemption);
 
         if ($completed) {
-            SessionCompleted::dispatch($session->id, $session->family_id, $session->member_id, $session->points, $session->isFamilyRound());
+            SessionCompleted::dispatch($session->id, $session->family_id, $session->member_id, $session->points, $session->isFamilyRound(), $session->isLesson() ? $session->lesson_id : null);
         }
 
         return [
@@ -119,6 +125,23 @@ class SubmitAnswer
             'points_awarded' => $points,
             'session' => $session,
         ];
+    }
+
+    /**
+     * Whether another run of this lesson by the member already earned points on the question at
+     * this position (in any locale), so restarting a lesson never pays a question twice.
+     */
+    private function lessonQuestionAlreadyScored(PlaySession $session, ?int $lessonPosition): bool
+    {
+        return DB::table('session_items')
+            ->join('play_sessions', 'play_sessions.id', '=', 'session_items.play_session_id')
+            ->join('content_items', 'content_items.id', '=', 'session_items.content_item_id')
+            ->where('play_sessions.member_id', $session->member_id)
+            ->where('play_sessions.lesson_id', $session->lesson_id)
+            ->where('play_sessions.id', '!=', $session->id)
+            ->where('session_items.points_awarded', '>', 0)
+            ->where('content_items.lesson_position', $lessonPosition)
+            ->exists();
     }
 
     /**

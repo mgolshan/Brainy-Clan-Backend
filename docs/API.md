@@ -81,6 +81,7 @@ and add a line to the changelog at the bottom.
 | `round_content_unavailable` | 409 | No family-round questions fit that player (body has `member_id`) |
 | `round_turn_mismatch` | 409 | That family-round item is not the current turn |
 | `round_not_active` | 409 | The family round is completed or abandoned |
+| `lesson_locked` | 403 | That Watch & Learn lesson is beyond the plan's lesson limits; body has `lesson` |
 | `not_found` | 404 | |
 
 ## Shared objects
@@ -1589,6 +1590,162 @@ their tokens (as today). `/me/export` member data gains `pin_set` (bool) and, fo
 - `/me/export`: `memberships[].pin_set` for every membership; `memberships[].shared_devices` only on
   admin memberships (the devices that membership turned on, still existing).
 
+### Lessons ("Watch & Learn", contract 2026-12-22)
+
+Short illustrated, narrated lessons (30–180 seconds for now) followed by a few questions. A lesson is a list of
+**scenes**: one picture, one caption and one narration clip per scene. The app plays them like a short
+video (slow pan/zoom on the picture, caption, voice) and then asks the questions. Nothing is bundled in
+the app: pictures and audio are uploaded to object storage (S3-compatible) and **always read through the
+CDN** (`MEDIA_CDN_URL`); the API returns absolute CDN URLs and never storage URLs.
+
+Names: the bottom tab **Play** is renamed **Learn** (fr **Apprendre**); the tab has a two-way switch
+**Games | Videos** (fr **Jeux | Vidéos**). Docs and the website call the section "Watch & Learn"
+(fr « Regarde et apprends »).
+
+#### Objects
+LessonCategory:
+```json
+{ "id": 1, "slug": "health-body", "name": "Health & body", "icon": "heart",
+  "sort": 1, "lesson_count": 5, "completed_count": 2, "is_locked": false }
+```
+- `name` in the member's locale. `icon` is a short key (`heart, paw, flask, rocket, shield, coins,
+  gear, leaf, globe, book`; unknown → generic icon).
+- `lesson_count` counts lessons the member can see (published, age fits, **locked ones included**).
+  `completed_count` counts those the member has completed at least once.
+- `is_locked`: the tier's `lessons.max_categories` is reached (categories in `sort` order; the first N
+  are open). A locked category still lists its lessons (all locked) so the app can show what a paid
+  plan unlocks.
+
+Lesson (list item):
+```json
+{ "id": 7, "slug": "brushing-teeth", "category_id": 1, "title": "Why we brush our teeth",
+  "summary": "Germs, sugar and a two-minute habit.", "duration_seconds": 95,
+  "thumbnail_url": "https://cdn.example.com/lessons/3f1c…/thumb-1a2b3c.webp",
+  "question_count": 3, "is_locked": false, "completed": true, "best_score": 2 }
+```
+- Visible lessons: `published`, the member's age within `min_age..max_age` (null = no bound).
+  Sorted by `sort`, then `id`.
+- `is_locked`: the category is locked, or the lesson's position in its category (1-based, in sort
+  order, among visible lessons) is beyond `lessons.max_lessons_per_category`.
+- `thumbnail_url` is the first scene's picture when no thumbnail is set; `null` only if neither exists.
+- `best_score`: the most correct answers in one completed run, `null` before the first completion.
+
+Lesson detail (`scenes` only for an unlocked lesson):
+```json
+{ "lesson": { ...Lesson },
+  "scenes": [ { "position": 1, "image_url": "https://cdn…/s1-9f8e.webp",
+                "image_alt": "A child holding a toothbrush", "caption": "This is Sam…",
+                "audio_url": "https://cdn…/s1-fr-77aa.mp3", "duration_ms": 8400,
+                "motion": "zoom_in" } ] }
+```
+- `caption`, `image_alt` and `audio_url` are in the member's locale. `audio_url` may be `null`
+  (no narration yet); the app then shows the caption for `duration_ms`.
+- `duration_ms`: the narration length in that locale (plus a short pause), or a reading-time estimate
+  when there is no audio. `duration_seconds` on the lesson is the sum, rounded.
+- `motion`: `zoom_in | zoom_out | pan_left | pan_right | still`. With `reduced_motion` the app always
+  uses `still`.
+- Pictures are 16:9 WebP (1280×720), contain **no text**, and the app must still work if one fails to
+  load (shows the caption on a plain background).
+- Media paths are content-hashed (`lessons/{lesson uuid}/{name}-{hash}.{ext}`), so a changed picture
+  or clip gets a new URL and CDN caches can keep files forever (`Cache-Control: public, max-age=31536000, immutable`).
+
+#### Policy
+`Policy` gains:
+```json
+"lessons": { "max_categories": 2, "max_lessons_per_category": 3 }
+```
+`null` means no limit. Seeded: `free` 2 / 3, every paid tier `null` / `null`. Editable in the admin
+(tier settings, like the other limits).
+
+#### Endpoints (auth, needs family; shared-device profile tokens work like everywhere else)
+- `GET /lesson-categories` → `{ data: LessonCategory[] }` — active categories with at least one
+  visible lesson, in `sort` order.
+- `GET /lesson-categories/{category}/lessons` → `{ data: Lesson[] }`. 404 for an inactive category
+  or one with no visible lesson.
+- `GET /lessons/featured` → `{ data: Lesson | null }` — "Today's video" for Home: an unlocked lesson the
+  member hasn't completed, picked deterministically per member per UTC day; falls back to any unlocked
+  lesson; `null` when there is none.
+- `GET /lessons/{lesson}` → `{ data: LessonDetail }`. A locked lesson → **403 `lesson_locked`**
+  (body carries `lesson`, without scenes, so the app can show the upgrade hint). Not visible → 404.
+- `POST /lessons/{lesson}/start` → **201** `{ data: { session: Session, items: SessionItem[] } }` — the
+  lesson's questions as a play session (`Session` gains `"mode": "lesson"` and
+  `"lesson_id": 7`; other sessions have `"mode": "play"`, `"lesson_id": null`). Locked → 403
+  `lesson_locked`. Answer with the normal `POST /play/sessions/{session}/answers`.
+  - All questions are `multiple_choice`, in the member's locale (English only without a translation),
+    in the lesson's question order.
+  - No blunder cap: the session is `completed` once every question is answered, whatever the
+    mistakes. No second chance, no redemption (403 `second_chance_unavailable`).
+  - `target_points` = the number of questions; `blunder_cap` = `null` for lesson sessions.
+  - **Points:** each correct answer earns its points on the member's **first completion** of that
+    lesson only. Later runs are practice: `"practice": true` on the session and `points_awarded: 0`
+    on answers. Points count toward goals and the leaderboard like play points.
+  - A lesson session never appears in `GET /play/sessions/current` and doesn't abandon the member's
+    unfinished game (and starting a game doesn't abandon a lesson session). Starting the same lesson
+    again abandons the member's previous unfinished run of it.
+  - Lesson questions are never picked by normal sessions, family rounds or the warm-up game.
+
+Error codes: `lesson_locked` (403).
+
+#### Family view
+`GET /family/members/{member}/lessons` (admins, and the member themself) →
+`{ data: [ { "lesson": Lesson, "completed_at": "...", "best_score": 2, "question_count": 3 } ] }` —
+the member's completed lessons, most recent first, up to 50. Shown on the member's page.
+
+#### Storage and data model (server side)
+- Disk `media` (S3 driver, `MEDIA_DISK`), bucket private to writes; reads only through
+  `MEDIA_CDN_URL`. Local development: an S3-compatible emulator in Docker plus a small nginx "CDN"
+  container in front of it (see README).
+- Tables: `lesson_categories` (slug, name json, icon, sort, min_age, max_age, is_active),
+  `lessons` (uuid, lesson_category_id, slug, sort, title json, summary json, min_age, max_age,
+  status `draft|review|published|archived`, thumbnail_path, source `ai|manual`, generation_meta json,
+  published_at), `lesson_scenes` (lesson_id, position, image_path, image_prompt, image_alt json,
+  caption json, audio_paths json `{en, fr}`, audio_durations_ms json `{en, fr}`, motion), and
+  `content_items.lesson_id` (nullable FK; lesson questions are ordinary multiple-choice content items
+  with locale and translation group; `lesson_position` orders them).
+- Publishing needs every scene to have a picture and an English and French caption, and at least one
+  published question per locale. The admin reviews every generated lesson before it goes live.
+- Generation (admin "AI lesson generator" and `php artisan lessons:generate`): Claude writes the
+  script, captions (en + fr-CA), picture prompts and questions; Gemini draws the pictures and reads the
+  narration. Generated lessons are saved as `review`, never published automatically.
+
+**Built (2026-12-22) — clarifications** (backend; the shapes above are unchanged unless said):
+- **Session `mode`:** game sessions keep the values they already had: `"normal"` (and `"warmup"`, `"family_round"`),
+  not `"play"`. Lesson sessions are `"lesson"`. Every Session also gains `lesson_id` (null outside lessons) and
+  `practice` (false outside lessons). The app should test `mode === "lesson"`.
+- Lesson sessions are visible to `GET /play/sessions/{id}`, `/answers` and `/abandon` (own sessions), never to
+  `GET /play/sessions/current`; second chance and redemption → 403 `second_chance_unavailable`; `second_chance.ad_available`
+  and `redemption_available` are false. Idle runs are abandoned by the hourly 24 h rule like games.
+- **Points:** a run started after the member's first completed run of that lesson is `practice` (every answer 0
+  points, no ledger row). Before that, a correct answer earns its point unless an earlier (abandoned) run of the
+  same lesson already earned the point of that question (same `lesson_position`, any language), so restarting never
+  pays a question twice. Points go to the normal ledger (`correct_answer`), so streak, goals, leaderboard and stats
+  count them like play points. The completion counts for `first_game` like any finished session. A run that earned
+  0 points sends no `family_activity` push; a first completion with points sends it as usual.
+- Lesson questions, sessions and point entries are filed under a **content category**: `lesson_categories.content_category_id`
+  (added column; seeded: health-body → Human Body, animals → Animals, science-nature → Science & Nature, space → Space,
+  safety and everyday-skills → Life Skills & Safety). Session `category_id` is that category. Goals limited to
+  categories count lesson points of those categories (subtrees, as for games).
+- Lists: categories also need their own age range to fit (`lesson_categories.min_age/max_age`); `is_locked` counts the
+  listed categories in sort order (then id). `question_count` = question positions with a published
+  `multiple_choice` item in the member's locale or in English. `best_score` = most correct answers in one completed
+  run (practice runs included); `completed` / `completed_count` count completed runs only.
+- Detail: a scene's `caption` and `image_alt` fall back to English; `audio_url` is the locale's clip, else the English
+  clip **only when the scene has no caption in that locale** (else `null`). `duration_ms` = clip length + 600 ms, or
+  400 ms per caption word (at least 3000 ms) without a clip. An unknown `motion` is sent as `still`.
+- `POST /lessons/{lesson}/start`: a visible lesson without any question in the member's locale or English → 422
+  `validation_failed` on `lesson`. The previous unfinished run of the same lesson is abandoned (not the games).
+- `GET /lessons/featured`: the candidate with the smallest sha256 of (`lessons.featured.salt`, member id, UTC date,
+  lesson id) among unlocked, not completed lessons, else among all unlocked lessons.
+- `GET /family/members/{member}/lessons`: strings in the viewer's language, locks and age as the member sees them; a
+  completed lesson the member can no longer see (unpublished, age range) is left out. Another family's member → 404;
+  a non-admin asking about someone else → 403 `forbidden`. `completed_at` = the latest completion.
+- Every list endpoint is a fixed number of queries (categories, lessons, scenes, question counts, the member's runs).
+- Media: disk `media` (env `MEDIA_DISK`, `MEDIA_S3_KEY`, `MEDIA_S3_SECRET`, `MEDIA_S3_REGION`, `MEDIA_S3_BUCKET`,
+  `MEDIA_S3_ENDPOINT`, `MEDIA_S3_USE_PATH_STYLE`) and `MEDIA_CDN_URL`. Uploads carry `Cache-Control: public,
+  max-age=31536000, immutable` and the file's content type; files are never overwritten or deleted by the admin
+  (a replaced picture gets a new path). Length rule: publishing also needs each language version to be
+  `lessons.min_seconds`..`lessons.max_seconds` (30–180) long.
+
 ### Support messages (2026-11-08)
 Signed-in **family admins** can write to the Brainy Clan support team from the app (children and
 other members cannot: support replies go to an email address, and we don't collect contact details
@@ -1727,3 +1884,4 @@ before store submission** (the pages show a "Draft" banner until `LEGAL_DRAFT=fa
 - 2026-12-12 — Warm-up game (FTUE): `POST /play/sessions` accepts `mode: "warmup"` (no `category_id`; server picks an easy category) → exactly `play.warmup_items` (default 2) easy `multiple_choice` items; `completed` after the last answer, right or wrong (never `failed`); counts like a normal game and completes `first_game`; only while `first_game` is not done, else 409 `warmup_unavailable` (also when no warm-up content fits). Session gains `mode` (`normal` | `warmup`). New error code `warmup_unavailable` (409).
 - 2026-12-12 — Shared devices and profile PINs (contract, **backend built**; clarifications in the section "Built (2026-12-12)"): profile PINs (4–8 digits; adults always, family-plan children/teens optional and set by an admin, Classroom students always and only by themselves; `PUT /me/pin`, `PUT|DELETE /family/members/{member}/pin`), Member `pin`, `POST|GET|PATCH|DELETE /family/shared-devices`, device-key calls `GET /shared-device`, `POST /shared-device/switch`, `POST /shared-device/setup-pin`, `X-Shared-Device-Key` on `/auth/login|social|code`, AuthPayload and `/me` gain `shared_device`, Policy `shared_devices`, devices list `shared_device_id`, 12 h profile tokens on shared devices; 9 new error codes.
 - 2026-12-13 — Family round ("Pass the tablet", contract, **backend built**; clarifications in "Built (2026-12-13)"): `POST /family-rounds`, `GET /family-rounds/current`, `GET /family-rounds/{round}`, `POST /family-rounds/{round}/answers`, `POST /family-rounds/{round}/abandon`; Round and RoundItem objects; sessions `mode: "family_round"` (hidden from the normal play endpoints, no `family_activity` push); Policy `family_round`; errors `round_content_unavailable`, `round_turn_mismatch`, `round_not_active`; `pin_*` errors gain `member_id` in rounds.
+- 2026-12-22 — Lessons ("Watch & Learn", contract, **backend built**; clarifications in "Built (2026-12-22)"): `GET /lesson-categories`, `GET /lesson-categories/{category}/lessons`, `GET /lessons/featured`, `GET /lessons/{lesson}`, `POST /lessons/{lesson}/start`, `GET /family/members/{member}/lessons`; LessonCategory, Lesson and LessonDetail objects (media as CDN URLs); Session gains `lesson_id` and `practice` (`mode: "lesson"`; game sessions keep `normal` / `warmup`), lesson sessions have `blunder_cap: null`; Policy `lessons`; error `lesson_locked` (403). Lessons are 30–180 seconds per language for now.

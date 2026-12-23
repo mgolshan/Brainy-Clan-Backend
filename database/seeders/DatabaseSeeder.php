@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
             ThemeWorldSeeder::class,
             AdminUserSeeder::class,
             CategorySeeder::class,
+            LessonCategorySeeder::class,
             ChallengeTypeSeeder::class,
             ContentSeeder::class,
             WordPuzzleSeeder::class,

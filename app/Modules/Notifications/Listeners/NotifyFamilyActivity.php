@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Cache;
  * "Sam finished a challenge!" / "Sam earned 10 points for the family." (no comparison or "your turn"
  * nudge, PLAN.md Mission). Push `data`: `{ "type": "family_activity", "member_id": …,
  * "session_id": … }`. Two queries: the family's members and their preferences. Never for a
- * family-round session (docs/API.md "Family round").
+ * family-round session (docs/API.md "Family round") or a lesson run without points (practice).
  */
 class NotifyFamilyActivity implements ShouldQueue
 {
@@ -48,13 +48,18 @@ class NotifyFamilyActivity implements ShouldQueue
      */
     public function shouldQueue(SessionCompleted $event): bool
     {
-        return ! $event->isFamilyRound;
+        return ! self::isQuiet($event);
+    }
+
+    private static function isQuiet(SessionCompleted $event): bool
+    {
+        return $event->isFamilyRound || ($event->lessonId !== null && $event->points <= 0);
     }
 
     public function handle(SessionCompleted $event): void
     {
-        if ($event->isFamilyRound) {
-            // A family round is played together on one device: nobody needs to be told.
+        if (self::isQuiet($event)) {
+            // A family round is played together on one device; a lesson practice run earns nothing.
             return;
         }
 

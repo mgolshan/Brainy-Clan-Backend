@@ -118,7 +118,7 @@ return [
                     'Des étapes comme votre première partie ou votre premier objectif se cochent toutes seules une fois faites, sur tous vos appareils.',
                     'Pas besoin ? Touchez **Masquer** sur la carte. Elle reste masquée sur tous vos appareils.',
                 ],
-                'tip' => 'Masquer la liste ne vous empêche jamais de jouer, et tout ce qu’elle contient se trouve aussi dans les onglets habituels. Les petites astuces sur Jouer, les objectifs et Messages s’affichent une seule fois. Pour la retrouver, allez dans **Profil** et touchez **Afficher la liste pour bien démarrer** ; votre progression est conservée.',
+                'tip' => 'Masquer la liste ne vous empêche jamais de jouer, et tout ce qu’elle contient se trouve aussi dans les onglets habituels. Les petites astuces sur Apprendre, les objectifs et Messages s’affichent une seule fois. Pour la retrouver, allez dans **Profil** et touchez **Afficher la liste pour bien démarrer** ; votre progression est conservée.',
                 'keywords' => ['liste', 'bien démarrer', 'préparez votre classe', 'étapes', 'masquer', 'visite', 'bienvenue', 'nouveau compte', 'astuces'],
                 'links' => [['route' => 'website.support', 'anchor' => 'contact', 'label' => 'Nous joindre']],
             ],
@@ -127,7 +127,7 @@ return [
     [
         'id' => 'playing',
         'title' => 'Jouer',
-        'summary' => 'Catégories, types de questions, jeux de cerveau, casse-têtes à niveaux, vies et deuxièmes chances.',
+        'summary' => 'Catégories, types de questions, jeux de cerveau, casse-têtes à niveaux, vies, deuxièmes chances et vidéos Regarde et apprends.',
         'icon' => 'art/world-geography.svg',
         'articles' => [
             [
@@ -135,13 +135,13 @@ return [
                 'title' => 'Choisir une catégorie',
                 'summary' => 'Jouez à toute une catégorie ou à un seul thème.',
                 'steps' => [
-                    'Ouvrez l’onglet **Jouer** et touchez une catégorie.',
+                    'Ouvrez l’onglet **Apprendre**, gardez **Jeux** sélectionné et touchez une catégorie.',
                     'Touchez **Jouer à tout : …**, ou choisissez un thème comme Capitales ou Animaux.',
                     'Les questions sont choisies selon l’âge et la difficulté de chaque joueur, en commençant par celles qu’il a le moins vues.',
                 ],
                 'tip' => 'Avec le forfait gratuit, les {free_categories} premières catégories sont ouvertes ; les autres s’ouvrent avec un forfait payant. Certaines catégories n’apparaissent qu’à partir d’un certain âge.',
                 'image' => 'play-categories',
-                'alt' => 'L’onglet Jouer : des cartes de catégories illustrées par le Clan, comme Géographie du monde et Sciences et nature.',
+                'alt' => 'L’onglet Apprendre, avec Jeux sélectionné : des cartes de catégories illustrées par le Clan, comme Géographie du monde et Sciences et nature.',
                 'keywords' => ['jouer', 'commencer une partie', 'thèmes', 'matières', 'verrouillé', 'géographie', 'sciences', 'maths', 'histoire', 'âge'],
             ],
             [
@@ -186,7 +186,7 @@ return [
                     '**Logimages** : les nombres indiquent combien de cases se suivent dans la ligne. Touchez pour remplir, appui long pour marquer ✕.',
                     '**Jeu des différences** : touchez ce qui a changé entre les deux images. **Utiliser une liste** aide si toucher les images est difficile.',
                 ],
-                'tip' => 'Les Jeux de cerveau forment une catégorie à part dans l’onglet Jouer. Chaque partie est créée à neuf : jamais deux pareilles.',
+                'tip' => 'Les Jeux de cerveau forment une catégorie à part dans l’onglet Apprendre, sous **Jeux**. Chaque partie est créée à neuf : jamais deux pareilles.',
                 'image' => 'brain-memory',
                 'alt' => 'Le jeu de mémoire dans le monde Aventure dans la jungle : une paire de renards trouvée, 3 essais sur 12.',
                 'keywords' => ['mémoire', 'memory', 'suite', 'séquence', 'logimage', 'nonogramme', 'différences', 'logique', 'cartes'],
@@ -262,11 +262,25 @@ return [
                 'keywords' => ['reprendre', 'continuer', 'pause', 'quitter', 'partie en cours', 'arrêter'],
             ],
             [
+                'id' => 'watch-and-learn',
+                'title' => 'Les vidéos Regarde et apprends',
+                'summary' => 'De courtes histoires en images, racontées, puis quelques questions.',
+                'steps' => [
+                    'Ouvrez l’onglet **Apprendre** et touchez **Vidéos**.',
+                    'Choisissez une catégorie, puis une vidéo. Chacune est une courte histoire en images, racontée par une voix, d’une minute ou deux.',
+                    'À la fin de la vidéo, répondez à ses questions. Il n’y a pas de vies ici : chaque réponse compte, bonne ou non.',
+                    'Vous gagnez des points la première fois que vous terminez une vidéo. La revoir, c’est pour s’exercer : pas de points, mais on retient mieux.',
+                    'Sur **Accueil**, **La vidéo du jour** en propose une que vous n’avez pas encore vue.',
+                ],
+                'tip' => 'Avec le forfait gratuit, les {free_lesson_categories} premières catégories offrent chacune {free_lessons_per_category} vidéos gratuites ; les autres s’ouvrent avec n’importe quel forfait payant. Les parents voient les vidéos terminées par un enfant sur sa page, dans l’onglet **Famille**.',
+                'keywords' => ['vidéo', 'vidéos', 'regarder', 'apprendre', 'leçon', 'histoire', 'narration', 'vidéo du jour', 's’exercer'],
+            ],
+            [
                 'id' => 'family-round',
                 'title' => 'Partie en famille : passez la tablette',
                 'summary' => 'Jouez ensemble sur un seul appareil. Chacun reçoit des questions à son niveau.',
                 'steps' => [
-                    'Sur **Accueil** ou **Jouer**, touchez **Partie en famille**.',
+                    'Sur **Accueil** ou dans l’onglet **Apprendre** sous **Jeux**, touchez **Partie en famille**.',
                     'Touchez les joueurs, de 2 à 6, dans l’ordre où vous voulez jouer. Choisissez 3 ou 5 questions chacun, et **Mélange** ou une catégorie. Touchez ensuite **Lancer la partie**.',
                     'Certains joueurs tapent leur code PIN une fois avant le début : les adultes toujours, et les enfants seulement si leur profil a un code PIN et que la personne qui lance la partie n’est pas un parent. Dans une classe, chaque élève tape le sien.',
                     'L’application affiche **Passe à Sam !** Donnez l’appareil à Sam ; Sam touche l’écran pour voir sa question et répond. C’est ensuite au tour du joueur suivant.',

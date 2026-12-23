@@ -6,6 +6,8 @@ use App\Modules\Content\Support\ContentAvailability;
 use App\Modules\Core\Contracts\InvalidatesReferenceCache;
 use App\Modules\Core\Support\ReferenceDataBuilder;
 use App\Modules\Identity\Models\User;
+use App\Modules\Lessons\Models\Lesson;
+use App\Modules\Lessons\Models\LessonCategory;
 use Database\Factories\ContentItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
@@ -41,9 +43,12 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int|null $content_batch_id
  * @property int|null $reviewed_by
  * @property Carbon|null $published_at
+ * @property int|null $lesson_id Watch & Learn: the lesson this question belongs to (never picked by games)
+ * @property int|null $lesson_position Watch & Learn: question order inside the lesson
  * @property-read Category $category
+ * @property-read Lesson|null $lesson
  */
-#[Fillable(['category_id', 'type_key', 'locale', 'translation_group', 'cross_locale', 'difficulty', 'min_age', 'max_age', 'payload', 'answer', 'status', 'source', 'source_ref', 'content_batch_id', 'reviewed_by', 'published_at'])]
+#[Fillable(['category_id', 'lesson_id', 'lesson_position', 'type_key', 'locale', 'translation_group', 'cross_locale', 'difficulty', 'min_age', 'max_age', 'payload', 'answer', 'status', 'source', 'source_ref', 'content_batch_id', 'reviewed_by', 'published_at'])]
 #[UseFactory(ContentItemFactory::class)]
 #[UseEloquentBuilder(ReferenceDataBuilder::class)]
 class ContentItem extends Model implements InvalidatesReferenceCache
@@ -63,9 +68,31 @@ class ContentItem extends Model implements InvalidatesReferenceCache
 
     public const array SOURCES = ['manual', 'seed', 'csv', 'ai', 'generated'];
 
+    /**
+     * A lesson question without a category is filed under its lesson category's content category
+     * (play sessions, point entries and goals need one).
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (ContentItem $item): void {
+            if ($item->lesson_id !== null && empty($item->category_id)) {
+                $categoryId = LessonCategory::query()
+                    ->join('lessons', 'lessons.lesson_category_id', '=', 'lesson_categories.id')
+                    ->where('lessons.id', $item->lesson_id)
+                    ->value('lesson_categories.content_category_id');
+
+                if ($categoryId !== null) {
+                    $item->category_id = (int) $categoryId;
+                }
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
+            'lesson_id' => 'integer',
+            'lesson_position' => 'integer',
             'cross_locale' => 'boolean',
             'difficulty' => 'integer',
             'min_age' => 'integer',
@@ -91,6 +118,36 @@ class ContentItem extends Model implements InvalidatesReferenceCache
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return BelongsTo<Lesson, $this>
+     */
+    public function lesson(): BelongsTo
+    {
+        return $this->belongsTo(Lesson::class);
+    }
+
+    /**
+     * Items the games may pick: everything but lesson questions (docs/API.md "Lessons": lesson
+     * questions are never picked by normal sessions, family rounds or the warm-up game).
+     *
+     * @template TBuilder of Builder<ContentItem>
+     *
+     * @param  TBuilder  $query
+     * @return TBuilder
+     */
+    public static function whereNotLessonQuestion(Builder $query): Builder
+    {
+        return $query->whereNull('content_items.lesson_id');
+    }
+
+    /**
+     * @param  Builder<ContentItem>  $query
+     */
+    public function scopeOutsideLessons(Builder $query): void
+    {
+        $query->whereNull('content_items.lesson_id');
     }
 
     /**

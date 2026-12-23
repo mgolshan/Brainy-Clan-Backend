@@ -23,7 +23,13 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
-RUN install-php-extensions bcmath exif gd intl pcntl pdo_mysql redis zip
+# redis pinned to 6.3.0: the installer passes phpser=yes to phpredis 6.4.0, whose configure then fails.
+RUN install-php-extensions bcmath exif gd intl pcntl pdo_mysql redis-6.3.0 zip
+
+# ffmpeg/ffprobe: Watch & Learn narration (Gemini TTS audio -> MP3, clip durations).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www/html
 

@@ -47,6 +47,7 @@ in the repos or with the provider. **(not built yet)** = no code exists.
 | **Rewarded ads** | AdMob (teens/adults on free tier only) → SSV `/api/v1/webhooks/admob-ssv` | backend README "AdMob rewarded ads", app README "Rewarded ads — AdMob setup" |
 | **Push** | server → Expo push API → APNs (iOS key in EAS) / FCM V1 (service account in EAS + `google-services.json` in the app) | app README "Push notifications — setup" |
 | **AI content generator** (optional) | Anthropic API, called from the `ai` Horizon queue | backend README "AI batch generator" |
+| **Lesson media** (Watch & Learn pictures and narration) | Cloudflare R2 bucket, read only through `cdn.brainyclan.com` (Cloudflare CDN); written by the app over the S3 API | [DEPLOY.md §12](DEPLOY.md#12-lesson-media-cloudflare-r2) |
 
 ```mermaid
 flowchart LR
@@ -402,6 +403,7 @@ monitor on `https://brainyclan.com/`.
 | AdMob | `ADMOB_PUBLISHER_ID` (`pub-…`, for `/app-ads.txt`); SSV needs no key (`ADMOB_SSV_KEYS_URL` optional) — point the ad units' SSV URL at `/api/v1/webhooks/admob-ssv` | publisher id yes (app verification) | README "AdMob rewarded ads" |
 | Paddle | `PADDLE_ENVIRONMENT`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRICE_{FAMILY/BIG_CLAN/CLASSROOM}_{MONTHLY/SEMIANNUAL/ANNUAL}` (9 price ids; a tier without its 3 prices shows "coming soon"; the old `PADDLE_PRICE_MONTHLY/_SEMIANNUAL/_ANNUAL` still work as the Family prices), `PADDLE_HOSTED_CHECKOUT_URL` or `PADDLE_CLIENT_TOKEN`, `WEB_CHECKOUT_LINK_STOREFRONTS` (empty) | no — empty = "coming soon" | README "Web checkout (Paddle) — setup" |
 | AI generator | `ANTHROPIC_API_KEY` (+ optional `CONTENT_AI_*`) | optional | README "AI batch generator" |
+| Lesson media | `MEDIA_DISK=media`, `MEDIA_S3_KEY`, `MEDIA_S3_SECRET`, `MEDIA_S3_REGION=auto`, `MEDIA_S3_BUCKET`, `MEDIA_S3_ENDPOINT` (R2 account endpoint), `MEDIA_S3_USE_PATH_STYLE=true`, `MEDIA_CDN_URL=https://cdn.brainyclan.com` | yes (Watch & Learn) | DEPLOY.md §12 |
 | Backups | `BACKUP_PASSPHRASE`, `BACKUP_RETENTION_DAYS`, `BACKUP_CRON`, `BACKUP_RCLONE_REMOTE`, `RCLONE_CONFIG_STORAGEBOX_*` | yes | DEPLOY.md §9 |
 
 Any `.env.prod` change is **[Moe]**; apply with `$C up -d`.

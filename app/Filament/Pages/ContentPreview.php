@@ -91,7 +91,7 @@ class ContentPreview extends Page
     public function randomItem(): void
     {
         $this->sample = null;
-        $this->item = ContentItem::query()->published()->inRandomOrder()->value('id');
+        $this->item = ContentItem::query()->published()->outsideLessons()->inRandomOrder()->value('id');
     }
 
     /**

@@ -24,6 +24,10 @@ class StartRedemption
             /** @var PlaySession $session */
             $session = PlaySession::query()->with('member.family', 'member.user')->lockForUpdate()->findOrFail($session->id);
 
+            if ($session->isLesson()) {
+                throw ApiException::secondChanceUnavailable('Lesson questions have no second chance.');
+            }
+
             if ($session->status !== PlaySession::STATUS_FAILED) {
                 throw ApiException::sessionNotActive('A redemption round is only possible after the blunder cap was hit.');
             }

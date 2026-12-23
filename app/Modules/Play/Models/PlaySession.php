@@ -4,6 +4,7 @@ namespace App\Modules\Play\Models;
 
 use App\Modules\Content\Models\Category;
 use App\Modules\Family\Models\FamilyMember;
+use App\Modules\Lessons\Models\Lesson;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -22,6 +23,8 @@ use Illuminate\Support\Carbon;
  * @property string $mode
  * @property int|null $family_round_id family-round sessions: their round
  * @property int|null $round_position family-round sessions: the player's place in the turn order (0-based)
+ * @property int|null $lesson_id lesson sessions: their lesson
+ * @property bool $practice lesson sessions: a run after the first completion (no points)
  * @property int $target_points
  * @property int $blunder_cap
  * @property int $mistakes
@@ -33,9 +36,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $completed_at
  * @property-read FamilyMember $member
  * @property-read FamilyRound|null $round
+ * @property-read Lesson|null $lesson
  * @property-read Collection<int, SessionItem> $items
  */
-#[Fillable(['family_id', 'member_id', 'category_id', 'mode', 'family_round_id', 'round_position', 'target_points', 'blunder_cap', 'mistakes', 'points', 'second_chances_used', 'redemption_failed', 'status', 'started_at', 'completed_at'])]
+#[Fillable(['family_id', 'member_id', 'category_id', 'mode', 'family_round_id', 'round_position', 'lesson_id', 'practice', 'target_points', 'blunder_cap', 'mistakes', 'points', 'second_chances_used', 'redemption_failed', 'status', 'started_at', 'completed_at'])]
 class PlaySession extends Model
 {
     public const string MODE_NORMAL = 'normal';
@@ -48,6 +52,15 @@ class PlaySession extends Model
      * round, invisible to the normal play endpoints, completed after its last answer.
      */
     public const string MODE_FAMILY_ROUND = 'family_round';
+
+    /**
+     * The questions after a Watch & Learn lesson (docs/API.md "Lessons"): answered through the normal
+     * play endpoints, never the current game, completed after the last answer, no second chance.
+     */
+    public const string MODE_LESSON = 'lesson';
+
+    /** Modes that are not "the member's game": they never abandon, or are abandoned by, a game. */
+    public const array SIDE_MODES = [self::MODE_FAMILY_ROUND, self::MODE_LESSON];
 
     public const string STATUS_ACTIVE = 'active';
 
@@ -65,6 +78,7 @@ class PlaySession extends Model
     /** @var array<string, mixed> */
     protected $attributes = [
         'mode' => self::MODE_NORMAL,
+        'practice' => false,
     ];
 
     protected function casts(): array
@@ -72,6 +86,8 @@ class PlaySession extends Model
         return [
             'family_round_id' => 'integer',
             'round_position' => 'integer',
+            'lesson_id' => 'integer',
+            'practice' => 'boolean',
             'target_points' => 'integer',
             'blunder_cap' => 'integer',
             'mistakes' => 'integer',
@@ -124,6 +140,25 @@ class PlaySession extends Model
     }
 
     /**
+     * @return BelongsTo<Lesson, $this>
+     */
+    public function lesson(): BelongsTo
+    {
+        return $this->belongsTo(Lesson::class);
+    }
+
+    /**
+     * The member's games (normal and warm-up): what `GET /play/sessions/current` offers and what a
+     * new game abandons. Family-round and lesson sessions live on their own.
+     *
+     * @param  Builder<PlaySession>  $query
+     */
+    public function scopeGames(Builder $query): void
+    {
+        $query->whereNotIn('mode', self::SIDE_MODES);
+    }
+
+    /**
      * Sessions the normal play endpoints see: everything but family-round sessions (those are
      * played through their round only).
      *
@@ -144,12 +179,17 @@ class PlaySession extends Model
         return $this->mode === self::MODE_FAMILY_ROUND;
     }
 
+    public function isLesson(): bool
+    {
+        return $this->mode === self::MODE_LESSON;
+    }
+
     /**
-     * Warm-up and family-round sessions end after their last item, right or wrong, and never fail.
+     * Warm-up, family-round and lesson sessions end after their last item, right or wrong, and never fail.
      */
     public function completesAfterLastItem(): bool
     {
-        return $this->isWarmup() || $this->isFamilyRound();
+        return $this->isWarmup() || $this->isFamilyRound() || $this->isLesson();
     }
 
     public function isFinished(): bool

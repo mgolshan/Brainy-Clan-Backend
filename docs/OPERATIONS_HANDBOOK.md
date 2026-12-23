@@ -789,6 +789,69 @@ log id + reason (no user data). Archive the translation too when the error is in
 Never delete content rows. Editing a published item's answer or text → [Moe]. If a family reported
 it, Support thanks them (macro M9).
 
+### 8.6 Lesson generation (Watch & Learn)
+
+Short narrated, illustrated lessons (5–8 scenes, 30–180 s per language, 3 questions) are written
+by AI and **always reviewed by a human before publishing** (same approval rule as §8.4 step 4).
+
+**Pipeline** (`app/Modules/Lessons/Generation`, one lesson at a time, resumable):
+1. **Script**: Claude (`lessons.generation.script_model`, default `claude-opus-5-6`) writes
+   title, summary, scenes (caption ≤ 2 short sentences, a text-free picture prompt, alt text,
+   camera motion) and 3 multiple-choice questions in English and Canadian French. The owner's
+   content rules are in the system prompt verbatim ("No woke culture, No hate, No brain washing,
+   No political or cultural bias, No misinformation, No sexual contents, No trangender or LGBTQ+
+   related contents"), plus: mainstream facts only, no medical advice beyond everyday habits,
+   911 for emergencies, no brands, "tu" and no inclusive writing in French. `ScriptValidator`
+   rejects broken schema, wrong counts, banned words/brands/other emergency numbers, "vous",
+   inclusive writing, pictures asking for text, and scripts estimated outside the length window;
+   the model gets the problems back (up to 3 tries).
+2. **Pictures**: Gemini (`image_model`, default `gemini-nano-banana-3`, 16:9, 1K) with one house
+   style appended to every prompt (`ScriptPrompts::HOUSE_STYLE`: flat cartoon, soft colours, no
+   text/letters/numbers/logos, no real people, nothing scary). Scene 1's picture is sent as a
+   reference for the others (same characters). Stored as WebP 1280×720 (~60–150 KB) plus a
+   480×270 thumbnail, on the `media` disk under content-hashed paths.
+3. **Narration**: Gemini TTS (`tts_model`, default `gemini-3.8-flash-tts`, voice `Sulafat`
+   "warm", the same voice for the whole lesson; delivery style sent as `speech_metadata`, never
+   read aloud). ffmpeg trims the silence and encodes MP3 mono 64 kbps; ffprobe measures the clip.
+4. **Length check**: total per language (clips + 0.6 s pause per scene) must be within
+   `lessons.generation.min_seconds`–`max_seconds` (30–180). Out of range → the script is rewritten
+   with the measured length (up to `length_attempts` = 2), otherwise the lesson stays `draft` with
+   the error. In range → status `review` (never `published`).
+
+Progress, errors, model ids, prompt version and call/token counts are in the lesson's
+`generation_meta` (shown on Admin → Lessons → **AI lesson generator**).
+
+**Run it**
+- Admin page: Admin → Lessons → AI lesson generator: category, ages, topic with the key facts
+  (English), optional slug → **Generate lesson** (queued on Horizon `ai`, about 3–6 min).
+  **Resume** on a failed or incomplete row generates only what is missing.
+- Command (starter briefs in `database/data/lessons/starter.php`):
+  `docker compose exec app php artisan lessons:generate --all` (or `--brief=penguins
+  --brief=magnets`). `--only=script|pictures|audio` runs one step, `--force` redoes the chosen
+  steps (not for published lessons), `--queue` hands the lessons to Horizon, `--dry-run` shows
+  what would run. Rerunning never duplicates a lesson (matched by slug) and only pays for
+  missing parts.
+- Lesson edit page: per scene **Regenerate picture** (from the saved picture prompt) and
+  **Regenerate narration** (en, fr or both, from the saved caption); per lesson **Regenerate all
+  narration**, **Resume generation** and **Approve AI questions** (human reviewer only: publishes
+  the lesson's draft questions; players see them only once the lesson is published).
+
+**Review checklist (before a human publishes)**: read every caption and question in both
+languages against §8.3 and the brief (facts, age, tone, fr-CA vocabulary, "tu"); look at every
+picture (no text or letters, natural hands, no brands, matches the caption); play a few clips;
+check the length column (30–180 s). Fix text in the edit form, then regenerate that scene's
+narration; regenerate a bad picture (edit its prompt first if needed). Then approve the
+questions and publish the lesson.
+
+**Keys and costs**: `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (names only). Gemini image generation
+needs a billed project (Tier 1); the free tier allows no images and 10 TTS requests a day. A
+lesson costs roughly: script ~$0.10 (Opus, 1–2 calls; the 30 starter scripts cost ~$2.90 in
+total), pictures 5–8 × ~$0.034, narration 10–16 clips × under a cent, so about $0.35–0.50 per
+lesson. A 429 on a per-minute limit is waited out
+(Gemini's retry delay, at most 4 times per call); a daily or zero quota stops the lesson with
+"Gemini quota reached": resume it later. Requires `ffmpeg` in the PHP image (docker/php/Dockerfile,
+docker/prod/Dockerfile).
+
 ---
 
 ## 9. Support

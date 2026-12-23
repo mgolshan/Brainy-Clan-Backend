@@ -121,14 +121,14 @@ class StartSession
     }
 
     /**
-     * One game at a time: a new game abandons the member's older unfinished ones. Family-round sessions
-     * are left alone (they end with their round).
+     * One game at a time: a new game abandons the member's older unfinished ones. Family-round and
+     * lesson sessions are left alone (they end with their round / lesson).
      */
     private function create(FamilyMember $member, int $categoryId, string $mode, int $target, int $blunderCap): PlaySession
     {
         $unfinished = PlaySession::query()
             ->where('member_id', $member->id)
-            ->outsideFamilyRounds()
+            ->games()
             ->whereIn('status', PlaySession::UNFINISHED_STATUSES)
             ->get();
 

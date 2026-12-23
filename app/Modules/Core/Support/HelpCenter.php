@@ -276,6 +276,8 @@ class HelpCenter
             'price_classroom' => self::priceText(Family::TIER_CLASSROOM, $fr),
             'trial_days' => (string) (int) config('billing.plans.annual.trial_days', 0),
             'free_categories' => (string) (int) $this->policy->setting('limits.max_categories', 'free'),
+            'free_lesson_categories' => (string) ($this->policy->lessonLimitsFor(Family::TIER_FREE)['max_categories'] ?? ''),
+            'free_lessons_per_category' => (string) ($this->policy->lessonLimitsFor(Family::TIER_FREE)['max_lessons_per_category'] ?? ''),
             'free_goals' => (string) ($this->policy->maxActiveGoalsFor('free') ?? ''),
             'family_second_chances' => (string) (int) $this->policy->setting('second_chance.free_per_day', 'family'),
             'chat_free' => self::duration($this->policy->chatRetentionDays('free') * 86400, $fr),

@@ -124,7 +124,7 @@ return [
                     'Steps like your first game or your first goal tick by themselves once you have done them, on any device.',
                     'Not needed? Tap **Hide** on the card. It stays hidden on all your devices.',
                 ],
-                'tip' => 'Hiding the list never stops you from playing, and everything in it is also in the normal tabs. The small tips on Play, goals and Chat show once. Want it back? Go to **Profile** and tap **Show the getting started checklist**; your progress is kept.',
+                'tip' => 'Hiding the list never stops you from playing, and everything in it is also in the normal tabs. The small tips on Learn, goals and Chat show once. Want it back? Go to **Profile** and tap **Show the getting started checklist**; your progress is kept.',
                 'keywords' => ['checklist', 'getting started', 'set up your class', 'steps', 'hide', 'tour', 'welcome', 'new account', 'tips'],
                 'links' => [['route' => 'website.support', 'anchor' => 'contact', 'label' => 'Contact support']],
             ],
@@ -133,7 +133,7 @@ return [
     [
         'id' => 'playing',
         'title' => 'Playing',
-        'summary' => 'Categories, question types, brain games, level-up puzzles, lives and second chances.',
+        'summary' => 'Categories, question types, brain games, level-up puzzles, lives, second chances and Watch & Learn videos.',
         'icon' => 'art/world-geography.svg',
         'articles' => [
             [
@@ -141,13 +141,13 @@ return [
                 'title' => 'Pick a category',
                 'summary' => 'Play a whole category or just one topic.',
                 'steps' => [
-                    'Open the **Play** tab and tap a category.',
+                    'Open the **Learn** tab, keep **Games** selected and tap a category.',
                     'Tap **Play all of …**, or pick a topic such as Capitals or Animals.',
                     'Questions are chosen for each player\'s age and difficulty, and the ones you have seen least come first.',
                 ],
                 'tip' => 'On the free plan the first {free_categories} categories are open; the others open with any paid plan. Some categories appear only from a certain age.',
                 'image' => 'play-categories',
-                'alt' => 'The Play tab: category cards with the Clan art, such as World Geography and Science & Nature.',
+                'alt' => 'The Learn tab with Games selected: category cards with the Clan art, such as World Geography and Science & Nature.',
                 'keywords' => ['play', 'start game', 'topics', 'subjects', 'locked', 'geography', 'science', 'math', 'history', 'age'],
             ],
             [
@@ -192,7 +192,7 @@ return [
                     '**Nonograms**: the numbers tell how many cells in a row are filled. Tap to fill, long-press to mark ✕.',
                     '**Spot the Difference**: tap what changed between the two pictures. **Use a list** if tapping the pictures is hard.',
                 ],
-                'tip' => 'Brain Games is its own category in the Play tab. Each game is made fresh, so no two are the same.',
+                'tip' => 'Brain Games is its own category in the Learn tab, under **Games**. Each game is made fresh, so no two are the same.',
                 'image' => 'brain-memory',
                 'alt' => 'Memory Match in the Jungle Adventure world: a pair of foxes found, 3 of 12 attempts used.',
                 'keywords' => ['memory', 'pattern', 'sequence', 'nonogram', 'picture puzzle', 'spot the difference', 'logic', 'cards'],
@@ -268,11 +268,25 @@ return [
                 'keywords' => ['resume', 'continue', 'pause', 'leave', 'unfinished', 'quit'],
             ],
             [
+                'id' => 'watch-and-learn',
+                'title' => 'Watch & Learn videos',
+                'summary' => 'Short picture stories with a voice, then a few questions.',
+                'steps' => [
+                    'Open the **Learn** tab and tap **Videos**.',
+                    'Pick a category, then a video. Each one is a short story told with pictures and a voice, a minute or two long.',
+                    'When the video ends, answer its questions. There are no lives here: every answer counts, right or wrong.',
+                    'You earn points the first time you finish a video. Watching it again is practice: no points, but it helps you remember.',
+                    'On **Home**, **Today\'s video** suggests one you have not watched yet.',
+                ],
+                'tip' => 'On the free plan the first {free_lesson_categories} categories each have {free_lessons_per_category} free videos; the others open with any paid plan. Parents see the videos a child finished on the child\'s page in the **Family** tab.',
+                'keywords' => ['video', 'videos', 'watch', 'learn', 'lesson', 'story', 'narration', 'today\'s video', 'practice'],
+            ],
+            [
                 'id' => 'family-round',
                 'title' => 'Family round: pass the tablet',
                 'summary' => 'Play together on one device. Everyone gets questions at their own level.',
                 'steps' => [
-                    'On **Home** or **Play**, tap **Family round**.',
+                    'On **Home** or in the **Learn** tab under **Games**, tap **Family round**.',
                     'Tap who is playing, 2 to 6 people, in the order you want to take turns. Pick 3 or 5 questions each, and **Mix** or one category. Then tap **Start the round**.',
                     'Some players type their PIN once before the round starts: adults always, and children only if their profile has a PIN and the person starting is not a parent. In a class, each student types their own.',
                     'The app says **Pass to Sam!** Give Sam the device; Sam taps to see the question and answers. Then it is the next person\'s turn.',

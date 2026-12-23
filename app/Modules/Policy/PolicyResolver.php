@@ -49,6 +49,8 @@ class PolicyResolver
         'shared_devices.profile_token_hours' => 12,
         'shared_devices.max' => 3,
         'family_round.max_players' => 6,
+        'lessons.max_categories' => 2,
+        'lessons.max_lessons_per_category' => 3,
         'feature_flags' => [],
     ];
 
@@ -143,6 +145,7 @@ class PolicyResolver
             'chat' => ['retention_days' => $this->chatRetentionDays($tier), 'modes_allowed' => $this->chatModesAllowed($tier)],
             'shared_devices' => ['auto_lock_minutes' => $this->sharedDeviceAutoLockMinutes(), 'max' => $this->maxSharedDevicesFor($tier)],
             'family_round' => ['max_players' => $this->familyRoundMaxPlayers(), 'turns_per_player' => self::FAMILY_ROUND_TURNS],
+            'lessons' => $this->lessonLimitsFor($tier),
             'feature_flags' => (object) $this->featureFlags($tier, $band?->code),
         ];
     }
@@ -416,6 +419,27 @@ class PolicyResolver
         }
 
         return $family->chat_mode;
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Watch & Learn lessons (docs/API.md "Lessons")
+    // ---------------------------------------------------------------------------------
+
+    /**
+     * Lesson limits of a tier (tier settings `lessons.max_categories` and
+     * `lessons.max_lessons_per_category`; seeded: free 2 / 3, paid tiers null / null = no limit).
+     *
+     * @return array{max_categories: int|null, max_lessons_per_category: int|null}
+     */
+    public function lessonLimitsFor(string $tier): array
+    {
+        $categories = $this->setting('lessons.max_categories', $tier);
+        $perCategory = $this->setting('lessons.max_lessons_per_category', $tier);
+
+        return [
+            'max_categories' => $categories === null ? null : max(0, (int) $categories),
+            'max_lessons_per_category' => $perCategory === null ? null : max(0, (int) $perCategory),
+        ];
     }
 
     // ---------------------------------------------------------------------------------

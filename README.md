@@ -56,7 +56,7 @@ error until its keys are in `.env`.
 
 - Windows 11 with **Docker Desktop** using the **WSL 2 backend** (Settings > General >
   "Use the WSL 2 based engine"). Docker Desktop must be running.
-- Free host ports: 8080 (web), 3307 (MySQL), 6380 (Redis), 8026 and 1026 (Mailpit; a Laragon Mailpit usually holds 8025/1025).
+- Free host ports: 8080 (web), 3307 (MySQL), 6380 (Redis), 8026 and 1026 (Mailpit; a Laragon Mailpit usually holds 8025/1025), 8091 (media CDN) and 127.0.0.1:8888 (media filer UI).
   MySQL and Redis use non-default ports so they do not clash with Laragon or other local
   installs.
 
@@ -158,13 +158,40 @@ docker compose exec app ./vendor/bin/phpstan analyse --memory-limit=1G    # Lara
 | Mailpit (caught e-mails) | http://localhost:8026 | - |
 | MySQL from the host | `127.0.0.1:3307`, database `brainy_clan` | `brainy` / `secret` (root: `root`) |
 | Redis from the host | `127.0.0.1:6380` | - |
+| Lesson media CDN (local, read-only) | http://localhost:8091/lessons/... (what the app loads) | public |
+| Lesson media files (SeaweedFS filer UI) | http://localhost:8888/buckets/lesson-media/ (bound to 127.0.0.1) | - |
 | Website (landing page, support) | http://localhost:8080/, http://localhost:8080/support (`?lang=fr`; default from the browser language) | public |
 | Terms / privacy (drafts) | http://localhost:8080/terms, http://localhost:8080/privacy (`?lang=fr`; the old `/legal/...` URLs redirect) | public |
 | Account deletion page | http://localhost:8080/account/delete (`?lang=fr`; confirmation mail in Mailpit) | public |
 
 Inside the containers the services are reached by name: `mysql:3306`, `redis:6379`,
-`mailpit:1025`. That is what `.env` uses.
+`mailpit:1025`, `seaweedfs:8333` (S3 API). That is what `.env` uses.
 
+## Local media (Watch & Learn pictures and narration)
+
+Lesson pictures and narration live in S3-compatible object storage and are **always read through a
+CDN** (docs/API.md "Lessons"). Production uses Cloudflare R2 behind `cdn.brainyclan.com` (DEPLOY.md
+"Lesson media (Cloudflare R2)"). Locally `docker compose --profile workers up -d` also starts:
+
+| Service | What it does | Host port |
+| --- | --- | --- |
+| `seaweedfs` | S3-compatible emulator ([SeaweedFS](https://github.com/seaweedfs/seaweedfs) 4.59: master, volume, filer and S3 gateway in one container, data in the `seaweedfs-data` volume) | filer UI `127.0.0.1:8888` (S3 `seaweedfs:8333` only inside Docker) |
+| `seaweedfs-init` | one-shot: creates the `lesson-media` bucket if missing, then exits | - |
+| `cdn` | nginx in front of the bucket: GET/HEAD only, `Cache-Control: public, max-age=31536000, immutable`, no listing | `8091` (`MEDIA_CDN_PORT`) |
+
+- `.env` keys (local values, see `.env.example`): `MEDIA_DISK=media`, `MEDIA_S3_KEY=brainy-local`,
+  `MEDIA_S3_SECRET=brainy-local-secret`, `MEDIA_S3_REGION=us-east-1`, `MEDIA_S3_BUCKET=lesson-media`,
+  `MEDIA_S3_ENDPOINT=http://seaweedfs:8333`, `MEDIA_S3_USE_PATH_STYLE=true`, `MEDIA_CDN_URL=http://localhost:8091`.
+  The local credentials and the anonymous read-only rule are in `docker/seaweedfs/s3.json`.
+- On a phone on your Wi-Fi, `localhost` is the phone: set `MEDIA_CDN_URL=http://<your PC's LAN IP>:8091`, then
+  `docker compose exec app php artisan config:cache` (stored paths do not change, only the URLs the API returns).
+- **See the files:** the filer UI http://localhost:8888/buckets/lesson-media/ lists the folders
+  (`lessons/{lesson uuid}/...`); open one through the CDN, e.g. http://localhost:8091/lessons/<uuid>/scene-1a2b3c4d5e6f.webp.
+  `curl -I` on it shows the cache headers. The admin (Lessons → a lesson) shows pictures and audio players from the CDN.
+- Code: `App\Modules\Lessons\Support\MediaStorage` writes (content-hashed paths, cache headers, content type),
+  `MediaUrl::for($path)` builds the CDN URL. Tests use `Storage::fake('media')`.
+- Start fresh: `docker compose --profile workers down`, `docker volume rm brainy-clan-backend_seaweedfs-data`,
+  then `up -d` again (the bucket is recreated; lessons in MySQL then point to missing files).
 ## Website
 
 This app also serves the public website (in production `https://brainyclan.com`; the API and admin

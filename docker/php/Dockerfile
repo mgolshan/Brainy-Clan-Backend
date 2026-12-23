@@ -26,7 +26,8 @@ RUN apt-get update \
 
 # PHP extensions. OPcache is always compiled into PHP 8.5, so it is not installed here;
 # it is configured in php.ini instead. posix and pdo_sqlite (used by the test suite)
-# ship with the official image.
+# ship with the official image. redis is pinned to 6.3.0: the installer passes phpser=yes to
+# phpredis 6.4.0, whose configure then fails ("Cannot find php_phpser_api.h").
 ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 RUN install-php-extensions \
         bcmath \
@@ -35,8 +36,14 @@ RUN install-php-extensions \
         intl \
         pcntl \
         pdo_mysql \
-        redis \
+        redis-6.3.0 \
         zip
+
+# ffmpeg/ffprobe: Watch & Learn narration (Gemini TTS audio -> MP3, clip durations). Own layer so
+# adding it keeps the cached PHP extension layer above.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

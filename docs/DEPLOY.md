@@ -166,6 +166,7 @@ $C up -d mysql redis                       # databases first
 $C run --rm app php artisan migrate --force
 $C run --rm app php artisan db:seed --force --class=PolicySeeder
 $C run --rm app php artisan db:seed --force --class=CategorySeeder
+$C run --rm app php artisan db:seed --force --class=LessonCategorySeeder   # Watch & Learn categories (after CategorySeeder)
 $C run --rm app php artisan db:seed --force --class=ChallengeTypeSeeder
 $C run --rm app php artisan db:seed --force --class=ContentSeeder
 $C run --rm app php artisan db:seed --force --class=WordPuzzleSeeder
@@ -316,6 +317,45 @@ Traces are sampled at 5 % (`SENTRY_TRACES_SAMPLE_RATE`). With an empty DSN Sentr
 
 Scale up later by resizing the server in the Hetzner console (a reboot, same disk/IP).
 
+## 12. Lesson media (Cloudflare R2)
+
+Watch & Learn pictures and narration (docs/API.md "Lessons") are stored in an S3-compatible bucket and
+**always read through the CDN**: the API returns `MEDIA_CDN_URL` + path, never a storage URL. Paths are
+content-hashed (`lessons/{uuid}/{name}-{hash}.{ext}`) and uploaded with `Cache-Control: public,
+max-age=31536000, immutable`, so the CDN may keep every file forever. Production uses **Cloudflare R2**
+(no egress fees; pricing: check Cloudflare's R2 page) behind the custom domain `cdn.brainyclan.com`.
+
+1. **Bucket** — Cloudflare dashboard → R2 → Create bucket `brainy-clan-media` (location: automatic, or
+   "North America" hint; standard storage class). Keep **public access off** for the `r2.dev` URL.
+2. **Custom domain** — bucket → Settings → Custom Domains → Connect `cdn.brainyclan.com` (the zone
+   `brainyclan.com` must be on Cloudflare DNS; Cloudflare adds the record and the certificate). This
+   makes the bucket readable only through that hostname, with Cloudflare's CDN in front.
+3. **Cache rule** — zone `brainyclan.com` → Caching → Cache Rules → "Cache lesson media": hostname equals
+   `cdn.brainyclan.com` → Eligible for cache, Edge TTL "use cache-control header if present" (the files
+   carry 1 year, immutable), Browser TTL "respect origin". Optional: tiered cache on.
+4. **API token** — R2 → Manage API tokens → Create **Account API token** (or user token) with permission
+   **Object Read & Write**, applied to **this bucket only**, no expiry or a yearly rotation. Copy the
+   Access Key ID and Secret Access Key (shown once) to the password manager.
+5. **`.env.prod`** (template `.env.prod.example`): `MEDIA_DISK=media`, `MEDIA_S3_KEY`, `MEDIA_S3_SECRET`,
+   `MEDIA_S3_REGION=auto`, `MEDIA_S3_BUCKET=brainy-clan-media`,
+   `MEDIA_S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com`, `MEDIA_S3_USE_PATH_STYLE=true`,
+   `MEDIA_CDN_URL=https://cdn.brainyclan.com`. Then `$C up -d` (config is cached on start) and
+   `$C restart horizon` (the generator uploads from the `ai` queue).
+6. **Check** — in Admin → Lessons upload a picture on a draft lesson, open the picture's URL: `curl -I
+   https://cdn.brainyclan.com/lessons/...` shows `cache-control: public, max-age=31536000, immutable`, the
+   right `content-type`, and `cf-cache-status: HIT` on the second request.
+
+**CORS:** not needed — the app shows pictures with `<Image>` and plays audio natively, and the web build
+uses `<img>`/`<audio>`, none of which need CORS. Only if a web page ever `fetch()`es a file, add a CORS
+policy on the bucket (R2 → Settings → CORS: GET from `https://brainyclan.com`).
+
+**Alternative: DigitalOcean Spaces + CDN** — same code: `MEDIA_S3_ENDPOINT=https://<region>.digitaloceanspaces.com`,
+`MEDIA_S3_REGION=<region>`, enable the Spaces CDN (optionally on `cdn.brainyclan.com`) and set
+`MEDIA_CDN_URL` to it. Files must then be public-read on the CDN; egress beyond the included transfer is billed.
+
+**Backups:** the media is regenerable from the lessons in MySQL only by running the generator again (it costs
+API credits), so keep R2's own durability as the backup; do not delete objects by hand (old paths may still
+be cached or referenced).
 ## Local test of the production image
 
 ```sh

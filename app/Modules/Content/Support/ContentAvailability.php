@@ -75,6 +75,7 @@ class ContentAvailability
         /** @var list<array{0: int, 1: string, 2: string, 3: bool, 4: int|null, 5: int|null}> $rows */
         $rows = ReferenceCache::remember(ReferenceCache::CONTENT_AVAILABILITY, fn (): array => ContentItem::query()
             ->published()
+            ->outsideLessons()
             ->toBase()
             ->distinct()
             ->get(['category_id', 'type_key', 'locale', 'cross_locale', 'min_age', 'max_age'])

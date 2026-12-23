@@ -308,6 +308,29 @@ as written there; if something must change, update `docs/API.md` first and note 
     `mode: "family_round"`). Joining uses the same PIN rules as the picker (an adult admin starting it covers
     family children; self-set PINs must be typed by their owner). No `family_activity` push. Contract: API.md
     "Family round".
+- **Watch & Learn lessons (2026-12-22, Moe).** Short illustrated, narrated lessons followed by a few questions.
+  - **Names:** the bottom tab **Play** becomes **Learn** (fr « Apprendre ») with a switch **Games | Videos**
+    (fr « Jeux | Vidéos »); docs and website call the section "Watch & Learn" (fr « Regarde et apprends »).
+  - **Length:** 30–180 seconds per language for now (Moe; settings `lessons.min_seconds` /
+    `lessons.max_seconds`, checked when publishing). Some categories may get longer lessons later.
+  - **Free plan:** 2 categories × 3 lessons (tier settings `lessons.max_categories` /
+    `lessons.max_lessons_per_category`, editable in Settings); paid plans: everything. Locked ones are
+    listed with an upgrade hint.
+  - **Points only on the first completion** of a lesson (later runs are practice, 0 points; a restarted
+    run never pays a question twice), through the normal ledger, so goals, leaderboard and streaks count
+    them. Lesson questions are never used by games, warm-ups or family rounds.
+  - **Storage = S3-compatible object storage, read only through a CDN.** Content-hashed paths
+    (`lessons/{uuid}/{name}-{hash}.{ext}`) with `Cache-Control: public, max-age=31536000, immutable`, so
+    caches keep files forever and a change is a new URL. The API only returns CDN URLs (`MEDIA_CDN_URL`).
+    - **Production: Cloudflare R2** with the custom domain `cdn.brainyclan.com` (no egress fees, Cloudflare's
+      CDN in front, S3 API for writes). **Alternative: DigitalOcean Spaces + its CDN** (same code, other env).
+    - **Local: SeaweedFS** (`chrislusf/seaweedfs:4.59`) plus a small nginx "cdn" container (GET/HEAD only,
+      cache headers, no listing). Why: MinIO stopped publishing community images (Oct 2025) and its open-source
+      repository went into maintenance mode (Dec 2025); SeaweedFS is actively maintained (Apache-2.0), one
+      light container (master + volume + filer + S3), works with Laravel's s3 driver (path-style), and has a
+      filer UI to browse files. Garage needs an extra cluster-layout and key setup step; RustFS is newer and less proven.
+  - Generation (Claude script + Gemini pictures and narration, `lessons:generate`) saves lessons as `review`;
+    an admin reviews and publishes. Contract: API.md "Lessons".
 
 ## Working rules
 
@@ -654,6 +677,17 @@ above, "Shared devices and profile PINs"). Contract: API.md "Shared devices and 
 - **Family round "Pass the tablet" (2026-12-13):** backend built (`/family-rounds`: start with the picker's PIN
   rules, round-robin turns, one hidden `family_round` session per player, answers, abandon, current, hourly idle
   abandon; Policy `family_round`); clarifications in API.md "Built (2026-12-13)". Next: the app screens.
+
+### B14 — Watch & Learn lessons (2026-12-22, Moe)
+Short illustrated, narrated lessons (30–180 s) followed by questions (decision above, "Watch & Learn
+lessons"). Contract: API.md "Lessons".
+- **Status (2026-12-22):** backend built: tables, models, media disk + CDN helpers, SeaweedFS + nginx "cdn" in
+  docker-compose, policy `lessons`, `/lesson-categories`, `/lessons/*`, lesson play sessions, family view,
+  Filament "Lessons" group (categories, lessons with scenes, questions, preview, publishing rule), the 6 starter
+  categories; clarifications in API.md "Built (2026-12-22)". In parallel: the generator (30+ starter lessons)
+  and the app (Learn tab, Games | Videos).
+- **Next:** create the R2 bucket, token and `cdn.brainyclan.com` (LAUNCH_CHECKLIST), review and publish the
+  generated starter lessons, Moe's device tests.
 
 ## Open questions
 - **Answered by Moe (2026-10-22)** — see "Decisions (2026-10-22)" above: iPhone + iPad; Play

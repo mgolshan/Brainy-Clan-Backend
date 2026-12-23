@@ -60,6 +60,24 @@ return [
             'report' => false,
         ],
 
+        /*
+         * Lesson media (Watch & Learn pictures and narration): S3-compatible object storage
+         * (production: Cloudflare R2; local: the SeaweedFS emulator in docker-compose.yml). The
+         * app only writes here; every read goes through the CDN (`MEDIA_CDN_URL`, MediaUrl), so
+         * there is deliberately no `url` key. Uploads set long-lived cache headers (MediaStorage).
+         */
+        'media' => [
+            'driver' => 's3',
+            'key' => env('MEDIA_S3_KEY'),
+            'secret' => env('MEDIA_S3_SECRET'),
+            'region' => env('MEDIA_S3_REGION', 'auto'),
+            'bucket' => env('MEDIA_S3_BUCKET'),
+            'endpoint' => env('MEDIA_S3_ENDPOINT'),
+            'use_path_style_endpoint' => (bool) env('MEDIA_S3_USE_PATH_STYLE', false),
+            'throw' => true,
+            'report' => true,
+        ],
+
     ],
 
     /*

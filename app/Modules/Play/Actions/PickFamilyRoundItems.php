@@ -208,6 +208,7 @@ class PickFamilyRoundItems
                 ->where('content_items.type_key', self::TYPE)
                 ->whereIn('content_items.category_id', $categoryIds);
 
+            ContentItem::whereNotLessonQuestion($part);
             ContentItem::whereAvailableInLocale($part, $locale);
 
             if ($ageSpan !== null) {

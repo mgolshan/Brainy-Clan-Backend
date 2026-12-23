@@ -326,8 +326,28 @@ Details: [README "Web checkout (Paddle) — setup"](../README.md#web-checkout-pa
 - [ ] **[Moe]** Generate batches for thin categories in Admin → Content → AI batch generator; read and
       approve every item (facts, dates, quotes).
 
-## Phase 10 — Lawyer review
+## Phase 9b — Lesson media: Cloudflare R2 + CDN (Watch & Learn videos)
 
+- [ ] **[Moe]** Cloudflare account; move the `brainyclan.com` DNS zone to Cloudflare (or at least make it
+      a Cloudflare zone) so `cdn.brainyclan.com` can be a custom domain ([DEPLOY.md §12](DEPLOY.md#12-lesson-media-cloudflare-r2)).
+- [ ] **[Moe]** R2 → create the bucket `brainy-clan-media`; public `r2.dev` access **off**.
+- [ ] **[Moe]** Bucket → Custom Domains → connect `cdn.brainyclan.com`.
+- [ ] **[Moe]** Cache rule for `cdn.brainyclan.com`: eligible for cache, respect the origin
+      `Cache-Control` (files are `public, max-age=31536000, immutable`).
+- [ ] **[Moe]** R2 API token: **Object Read & Write**, scoped to **this bucket only**; Access Key ID + Secret
+      → password manager.
+- [ ] **[Moe]** `.env.prod`: `MEDIA_DISK=media`, `MEDIA_S3_KEY`, `MEDIA_S3_SECRET`, `MEDIA_S3_REGION=auto`,
+      `MEDIA_S3_BUCKET=brainy-clan-media`, `MEDIA_S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com`,
+      `MEDIA_S3_USE_PATH_STYLE=true`, `MEDIA_CDN_URL=https://cdn.brainyclan.com`; `$C up -d`, `$C restart horizon`.
+- [ ] **[Moe]** Seed the lesson categories once: `$C run --rm app php artisan db:seed --force --class=LessonCategorySeeder`.
+- [ ] **[Claude]** Check with you: upload a test picture in Admin → Lessons, `curl -I` its CDN URL (cache
+      header, content type, `cf-cache-status: HIT` on the second call). CORS is not needed for pictures
+      and audio (note: only a web `fetch()` of a file would need a bucket CORS rule).
+- [ ] **[Moe]** Generate the starter lessons (Gemini key, see the generator docs), review each one in
+      Admin → Lessons → Preview, then publish (the admin refuses lessons outside 30–180 s per language).
+- Alternative if R2 is not wanted: DigitalOcean Spaces + its CDN (same env keys, DEPLOY.md §12).
+
+## Phase 10 — Lawyer review
 All texts are drafts with a "Draft" banner until `LEGAL_DRAFT=false`.
 
 - [ ] **[Lawyer]** Terms and privacy policy, English and French (`resources/views/legal/{en,fr}/`):

@@ -8,6 +8,8 @@ use App\Modules\Core\CoreServiceProvider;
 use App\Modules\Family\FamilyServiceProvider;
 use App\Modules\Goals\GoalsServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
+use App\Modules\Lessons\Generation\LessonGenerationServiceProvider;
+use App\Modules\Lessons\LessonsServiceProvider;
 use App\Modules\Notifications\NotificationsServiceProvider;
 use App\Modules\Play\PlayServiceProvider;
 use App\Modules\Policy\PolicyServiceProvider;
@@ -30,6 +32,8 @@ return [
     ChallengeTypesServiceProvider::class,
     ContentServiceProvider::class,
     PlayServiceProvider::class,
+    LessonsServiceProvider::class,
+    LessonGenerationServiceProvider::class,
     ScoringServiceProvider::class,
     GoalsServiceProvider::class,
     BillingServiceProvider::class,
