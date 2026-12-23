@@ -397,6 +397,14 @@ curl http://localhost:8080/api/v1/health
 
 ## Log
 
+### 2026-12-23 Lessons: picture rules, one-click publish, cast, subtitles
+- Moe's picture and people rules written into PLAN.md, both CLAUDE.md files, the handbook and the generator (house style, script prompt, validator).
+- Admin **Publish** now publishes the draft questions with the lesson (row, edit page, status field; bulk "Publish lessons and questions").
+- Recurring cast (Mia, Leo, Dad, Mom, Grandma, Grandpa) with Gemini reference sheets sent with every picture; men always clean-shaven; 11 inconsistent scenes redrawn in the 6 finished lessons (bee lesson: only the skin-tone slide).
+- Narration: one TTS request per lesson language, split at pauses (Tier 1 allows 100 TTS requests a day).
+- **Blocked:** Gemini prepaid credit ran out (217 pictures in total so far). 59 scenes still need pictures and 24 lessons need narration; `lessons:generate --all --only=audio --wait-for-quota` is waiting in the app container (log storage/logs/lessons-narration.log) and resumes when credit is added; pictures need `lessons:generate --all --only=pictures` (~$3).
+- App: outlined subtitles over the picture in Andika with a CC toggle (frontend baf8f46).
+
 ### 2026-12-22 Watch & Learn lessons (Moe: "Start implementing. We can have at least 30 illustrated videos for the starter.")
 - **Contract:** API.md "Lessons ("Watch & Learn", contract 2026-12-22)" (coordinator), with a "Built (2026-12-22)" note (game sessions keep `normal`/`warmup` modes, `content_category_id` for goals, 422 for a lesson with no questions).
 - **Decisions (Moe):** illustrated, narrated lessons instead of AI video; media stored in S3-compatible storage and read only through a CDN (Cloudflare R2 + cdn.brainyclan.com; DigitalOcean Spaces as the alternative); lessons 30–180 s; Play tab renamed Learn with Games | Videos.
