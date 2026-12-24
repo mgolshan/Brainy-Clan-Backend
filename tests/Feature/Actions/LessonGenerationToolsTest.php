@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * Gemini request formats, and the validator's sentence / word helpers.
  */
 it('ships 30 valid starter briefs, 5 per category', function () {
-    $briefs = app(StarterBriefs::class)->all();
+    $briefs = app(StarterBriefs::class)->all('starter');
     $perCategory = collect($briefs)->countBy(fn (LessonBrief $brief) => $brief->category)->all();
 
     expect($briefs)->toHaveCount(30)
@@ -33,6 +33,33 @@ it('ships 30 valid starter briefs, 5 per category', function () {
 
     expect($briefs['fire-safety']->topic)->toContain('911')
         ->and($briefs['brushing-teeth']->topic)->toContain('pea-sized')->toContain('two minutes');
+});
+
+it('ships 18 valid batch-2 briefs, 3 per category, after the starter ones', function () {
+    $starter = app(StarterBriefs::class);
+    $batch2 = $starter->all('batch2');
+    $perCategory = collect($batch2)->countBy(fn (LessonBrief $brief) => $brief->category)->all();
+
+    expect($batch2)->toHaveCount(18)
+        ->and($perCategory)->toBe(['health-body' => 3, 'animals' => 3, 'science-nature' => 3, 'space' => 3, 'safety' => 3, 'everyday-skills' => 3])
+        ->and($starter->sets())->toBe(['starter', 'batch2'])
+        ->and(array_keys($starter->all()))->toBe([...array_keys($starter->all('starter')), ...array_keys($batch2)]);
+
+    foreach ($batch2 as $brief) {
+        expect(mb_strlen($brief->topic))->toBeGreaterThan(200)
+            ->and($brief->minAge)->not->toBeNull()
+            ->and($brief->sort)->toBeGreaterThan(5);
+    }
+
+    expect($batch2['water-safety']->topic)->toContain('911');
+});
+
+it('rejects an unknown brief file and a slug repeated across files', function () {
+    expect(fn () => app(StarterBriefs::class)->all('nope'))->toThrow(RuntimeException::class, 'Unknown brief file [nope]');
+
+    config(['lessons.generation.briefs_files' => ['a' => database_path('data/lessons/starter.php'), 'b' => database_path('data/lessons/starter.php')]]);
+
+    expect(fn () => app(StarterBriefs::class)->all())->toThrow(RuntimeException::class, 'Duplicate brief slug [brushing-teeth]');
 });
 
 it('validates a brief and derives its slug from the topic', function () {

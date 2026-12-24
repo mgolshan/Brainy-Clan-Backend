@@ -840,9 +840,11 @@ Progress, errors, model ids, prompt version and call/token counts are in the les
 - Admin page: Admin → Lessons → AI lesson generator: category, ages, topic with the key facts
   (English), optional slug → **Generate lesson** (queued on Horizon `ai`, about 3–6 min).
   **Resume** on a failed or incomplete row generates only what is missing.
-- Command (starter briefs in `database/data/lessons/starter.php`):
-  `docker compose exec app php artisan lessons:generate --all` (or `--brief=penguins
-  --brief=magnets`). `--only=script|pictures|audio` runs one step, `--force` redoes the chosen
+- Command (brief files in `database/data/lessons/`, listed in config
+  `lessons.generation.briefs_files`: `starter.php` = 30 starter briefs, `batch2.php` = 18 more):
+  `docker compose exec app php artisan lessons:generate --all` (every file, in order) or
+  `--briefs=batch2 --all` (one file), or `--brief=penguins --brief=magnets`. After adding a
+  brief file, run `php artisan config:cache` if the config is cached. `--only=script|pictures|audio` runs one step, `--force` redoes the chosen
   steps (not for published lessons), `--queue` hands the lessons to Horizon, `--dry-run` shows
   what would run, `--wait-for-quota` sleeps through a Gemini quota error until the reset time
   Gemini gives (at least 5 min, at most 24 h, at most 3 waits per lesson) and then continues, so

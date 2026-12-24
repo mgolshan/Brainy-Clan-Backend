@@ -39,6 +39,35 @@ it('shows what would run without calling any model', function () {
     expect(Lesson::query()->count())->toBe(1);
 });
 
+it('limits the run to one brief file with --briefs, and --all covers every file', function () {
+    $this->artisan('lessons:generate', ['--all' => true, '--briefs' => 'batch2', '--dry-run' => true])
+        ->expectsOutputToContain('our-five-senses')
+        ->doesntExpectOutputToContain('brushing-teeth')
+        ->assertSuccessful();
+
+    $this->artisan('lessons:generate', ['--all' => true, '--dry-run' => true])
+        ->expectsOutputToContain('brushing-teeth')
+        ->expectsOutputToContain('helping-at-home')
+        ->assertSuccessful();
+
+    $this->artisan('lessons:generate', ['--brief' => ['penguins'], '--briefs' => 'batch2', '--dry-run' => true])
+        ->expectsOutputToContain('Unknown brief(s): penguins')
+        ->assertFailed();
+
+    $this->artisan('lessons:generate', ['--all' => true, '--briefs' => 'nope'])
+        ->expectsOutputToContain('Unknown brief file [nope]')
+        ->assertFailed();
+});
+
+it('queues batch-2 briefs by slug and never duplicates a lesson on rerun', function () {
+    Queue::fake();
+
+    $this->artisan('lessons:generate', ['--brief' => ['dolphins'], '--queue' => true, '--only' => 'script'])->assertSuccessful();
+    $this->artisan('lessons:generate', ['--brief' => ['dolphins'], '--queue' => true, '--only' => 'script'])->assertSuccessful();
+
+    expect(Lesson::query()->where('slug', 'dolphins')->count())->toBe(1);
+});
+
 it('queues the chosen briefs, one job per lesson', function () {
     Queue::fake();
 

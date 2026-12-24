@@ -145,8 +145,14 @@ return [
         'split_noise_db' => -40,
         'split_min_silence' => 0.45,
 
-        /* Starter briefs for `lessons:generate --all`. */
-        'briefs_file' => database_path('data/lessons/starter.php'),
+        /*
+         * Brief files for `lessons:generate` (name => file, in run order); `--briefs=name` picks
+         * one file, `--all` alone runs every file. Slugs are unique across all files.
+         */
+        'briefs_files' => [
+            'starter' => database_path('data/lessons/starter.php'),
+            'batch2' => database_path('data/lessons/batch2.php'),
+        ],
     ],
 
 ];

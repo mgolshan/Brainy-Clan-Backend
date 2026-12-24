@@ -13,7 +13,9 @@ use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
- * Generates Watch & Learn lessons from the starter briefs (database/data/lessons/starter.php).
+ * Generates Watch & Learn lessons from the brief files (config `lessons.generation.briefs_files`:
+ * database/data/lessons/starter.php, batch2.php, ...). `--all` takes every file in order,
+ * `--briefs=batch2` only one file (with --all or to check --brief slugs against it).
  * Runs in this process by default (progress printed); --queue hands each lesson to Horizon.
  * Only missing parts are generated, so rerunning resumes; --force redoes the chosen steps.
  * Lessons are saved as `review`, never published. With --wait-for-quota a Gemini quota error
@@ -26,15 +28,16 @@ use RuntimeException;
 class GenerateLessonsCommand extends Command
 {
     protected $signature = 'lessons:generate
-        {--brief=* : Slug of a starter brief (repeatable)}
-        {--all : Every starter brief}
+        {--brief=* : Slug of a brief (repeatable)}
+        {--all : Every brief (of every brief file, or of the --briefs file)}
+        {--briefs= : Only the briefs of one brief file, e.g. starter or batch2}
         {--only= : Only one step: script, pictures or audio}
         {--force : Redo the chosen steps even where they are done (not for published lessons)}
         {--queue : Queue the lessons on Horizon instead of generating them here}
         {--wait-for-quota : When the Gemini daily quota runs out, sleep until it resets (max 24 h) and continue}
         {--dry-run : Show what would be generated, without any API call}';
 
-    protected $description = 'Generate Watch & Learn lessons (script, pictures, narration) from the starter briefs';
+    protected $description = 'Generate Watch & Learn lessons (script, pictures, narration) from the brief files';
 
     public const int MIN_QUOTA_WAIT = 300;
 
@@ -159,7 +162,8 @@ class GenerateLessonsCommand extends Command
      */
     private function briefs(StarterBriefs $starter): array
     {
-        $all = $starter->all();
+        $set = $this->option('briefs');
+        $all = $starter->all(is_string($set) && $set !== '' ? $set : null);
 
         if ($this->option('all')) {
             return $all;
