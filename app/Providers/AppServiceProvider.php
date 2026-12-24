@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -34,5 +35,13 @@ class AppServiceProvider extends ServiceProvider
          * local environment; everywhere else this gate decides. Closed outside local for now.
          */
         Gate::define('viewApiDocs', fn ($user = null): bool => $this->app->environment('local'));
+
+        /*
+         * Set the default table size in FilamentPHP (admin panel) to 50 rows per page.
+         */
+        Table::configureUsing(
+            static function (Table $table): void {
+                $table->defaultPaginationPageOption(50);
+            });
     }
 }
