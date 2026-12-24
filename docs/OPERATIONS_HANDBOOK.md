@@ -894,6 +894,29 @@ lesson. A 429 on a per-minute limit is waited out
 TTS allows 100 requests a day: with batch narration that is about 50 lessons (2 requests each). Requires `ffmpeg` in the PHP image (docker/php/Dockerfile,
 docker/prod/Dockerfile).
 
+### 8.7 Shipping a content batch from dev to production
+
+Lessons, cast sheets, their media and admin-made content items (AI batches, hand-made items, CSV
+rows) made on the dev machine exist only in its database and bucket; seed-file questions ship with
+the code. Ship a later batch with a content bundle (full reference: DEPLOY.md §13):
+
+1. **On dev** — review and publish (or leave in `review`) what should ship, then
+   `docker compose exec app php artisan content:export storage/app/content-bundles/<date>.zip`
+   (default: lessons + admin items in `published,review`; `--lessons`, `--questions`,
+   `--status=…` narrow it). Read the warnings: an edited **seed** item is not shipped — put the fix
+   in `database/seeders/data/**` instead. A missing media file stops the export: regenerate it.
+2. **Copy** the .zip to the server and `$C cp` it into `app:/var/www/html/storage/app/`.
+3. **[Moe approves]** `content:import storage/app/<date>.zip --dry-run`; check the table (created /
+   updated / unchanged per data set, media to upload) and the warnings; then run it without
+   `--dry-run`. A second run must print "Nothing to change." Delete the .zip afterwards.
+4. Publish in Admin → Lessons the lessons that arrived in `review`, spot-check one lesson in the app
+   (pictures and audio load from `cdn.brainyclan.com`).
+
+Re-exporting everything each time is fine: the import is idempotent and never deletes, so lessons
+already on production stay unchanged unless they changed on dev (a lesson taken back to `review` on
+dev also goes back to `review` on production). Removing a lesson from production is a manual admin
+action (archive it), never part of an import.
+
 ---
 
 ## 9. Support

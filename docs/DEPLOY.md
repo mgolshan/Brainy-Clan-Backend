@@ -356,6 +356,85 @@ policy on the bucket (R2 → Settings → CORS: GET from `https://brainyclan.com
 **Backups:** the media is regenerable from the lessons in MySQL only by running the generator again (it costs
 API credits), so keep R2's own durability as the backup; do not delete objects by hand (old paths may still
 be cached or referenced).
+
+## 13. Shipping content from dev
+
+Quiz questions in `database/seeders/data/**` ship with the code (`ContentSeeder`). Everything made on
+the dev machine lives only in its database and its `media` bucket: Watch & Learn lessons (scenes,
+questions in both languages, thumbnails, pictures, narration), the lesson cast reference sheets, and
+content items made in the admin (AI batch generator, hand-made items, CSV imports). They travel as a
+**content bundle** (`app/Modules/Content/Support/ContentBundle.php`):
+
+```text
+manifest.json   format + version, created_at, app version, options, counts, sha256 of every file
+data/*.json     categories, lesson_categories, cast_members, lessons, lesson_scenes,
+                lesson_questions, content_items — stable keys only (slugs, persona, source_ref)
+media/...       every referenced file of the media disk, under its own content-hashed path
+```
+
+**What goes in.** `--lessons`: lessons in the chosen statuses (default `published,review`) with all
+their scenes and questions (every status, both locales, translation groups), all lesson categories,
+the cast and every media file they point at. `--questions`: content items **outside lessons** in the
+chosen statuses whose `source_ref` does **not** start with `seed:` (AI items `ai:…`, CSV refs, hand-made
+items). Neither flag = both. An exported item without a `source_ref` gets a permanent `admin:{uuid}`
+ref on dev, so later exports update the same row on production.
+
+**Seed items edited in the admin are deliberately not shipped.** `ContentSeeder` upserts every seed item
+by its `seed:…` ref and re-saves it from the seed files (published) on every deploy that runs it, so an
+admin edit shipped to production would be silently undone by the next `db:seed` — importing it "after
+the seeder" only works until the following deploy. The seed files are the single source of truth for
+`seed:` items: the export detects edited seed items (an `updated` entry in the activity log; seeders
+write without events) and lists each one as a warning in its output and in `manifest.json`, and the
+import repeats those warnings. Before shipping, move every listed change into
+`database/seeders/data/**` (a seed item archived on dev: fix or drop it in the seed file; the seeder never deletes, so a row already
+on production is archived there by hand in the admin). Content categories the rows use are included and only **created** on the target
+when missing (CategorySeeder owns them). Batch and reviewer ids are not shipped.
+
+**1. Export on dev** (the export fails if a referenced media file is missing):
+
+```sh
+docker compose exec app php artisan content:export storage/app/content-bundles/2027-01-15.zip
+#   options: --lessons | --questions | --status=published,review (draft, review, published, archived)
+```
+
+The table shows the counts; the bundle is on the host under `storage/app/content-bundles/` (gitignored).
+
+**2. Copy it to the server** and into the app container's storage volume:
+
+```sh
+scp storage/app/content-bundles/2027-01-15.zip deploy@<IPv4>:/srv/brainy-clan/
+cd /srv/brainy-clan && C="docker compose -f docker-compose.prod.yml --env-file .env.prod"
+$C cp 2027-01-15.zip app:/var/www/html/storage/app/2027-01-15.zip
+```
+
+**3. Dry run, then import:**
+
+```sh
+$C exec app php artisan content:import storage/app/2027-01-15.zip --dry-run   # checks + exact report, writes nothing
+$C exec app php artisan content:import storage/app/2027-01-15.zip
+$C exec app php artisan content:import storage/app/2027-01-15.zip             # again: "Nothing to change."
+$C exec app rm storage/app/2027-01-15.zip
+```
+
+The import refuses the whole bundle (nothing written) on: an unknown manifest format or a newer format
+version (deploy the newer code first), a sha256 mismatch, a missing or unlisted file, a row that
+references a slug neither the bundle nor production has, a media path not in the bundle, an invalid
+item (challenge type validation), or a lesson whose uuid belongs to a production lesson with another
+slug. Then it **uploads the media first** (only files production does not have yet, same paths, same
+`Cache-Control`/content type), then upserts all rows **in one transaction** by stable keys: lesson
+categories by slug (production's `is_active` is kept), cast by persona, lessons by slug, scenes by
+lesson + position, questions and admin items by `source_ref` (tags added, never removed). It **never
+deletes**: production-only rows stay (scenes or questions of an imported lesson that only production
+has are listed as warnings). Lessons keep the **exported status** (a lesson in `review` on dev arrives
+in `review`: publish it in Admin → Lessons; a lesson you took back to `review` on dev also goes back to
+`review` on production). Reference caches are flushed after the commit.
+
+**Order.** Deploy the code and run `migrate` (§6/§7) first, then the seeders (CategorySeeder and
+LessonCategorySeeder before the first import, so the slugs exist; the bundle would create missing
+categories anyway), then the import. **R2 first:** the `MEDIA_*` keys of §12 must be set in `.env.prod`
+(and the containers restarted) before importing, or the media lands on the wrong disk. Back up the
+database before a big import (`$C run --rm backup backup.sh`).
+
 ## Local test of the production image
 
 ```sh

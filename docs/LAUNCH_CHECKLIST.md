@@ -345,6 +345,11 @@ Details: [README "Web checkout (Paddle) — setup"](../README.md#web-checkout-pa
       and audio (note: only a web `fetch()` of a file would need a bucket CORS rule).
 - [ ] **[Moe]** Generate the starter lessons (Gemini key, see the generator docs), review each one in
       Admin → Lessons → Preview, then publish (the admin refuses lessons outside 30–180 s per language).
+- [ ] **[Moe + Claude]** Ship the content made on dev (lessons, cast sheets, media, AI/admin content items)
+      after the R2 keys above are live and the seeders ran: on dev `php artisan content:export
+      storage/app/content-bundles/launch.zip`, copy it into the prod app container, then
+      `content:import … --dry-run`, `content:import …`, and once more (must say "Nothing to change.").
+      Publish the lessons that arrived in `review` ([DEPLOY.md §13](DEPLOY.md#13-shipping-content-from-dev)).
 - Alternative if R2 is not wanted: DigitalOcean Spaces + its CDN (same env keys, DEPLOY.md §12).
 
 ## Phase 10 — Lawyer review
