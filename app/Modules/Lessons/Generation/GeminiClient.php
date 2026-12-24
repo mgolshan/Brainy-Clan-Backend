@@ -6,6 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use RuntimeException;
@@ -52,7 +53,7 @@ class GeminiClient
                 'aspect_ratio' => '16:9',
                 'image_size' => (string) config('lessons.generation.image_size', '1K'),
             ],
-        ], (int) config('lessons.generation.image_timeout', 150));
+        ], (int) config('lessons.generation.image_timeout', 150), 'image');
 
         $block = $this->outputBlock($data, 'image');
         $bytes = base64_decode((string) ($block['data'] ?? ''), true);
@@ -82,7 +83,7 @@ class GeminiClient
             ]],
             'response_format' => ['type' => 'audio'],
             'generation_config' => ['speech_config' => [['voice' => $voice]]],
-        ], (int) config('lessons.generation.tts_timeout', 90));
+        ], (int) config('lessons.generation.tts_timeout', 90), 'tts');
 
         $block = $this->outputBlock($data, 'audio');
         $bytes = base64_decode((string) ($block['data'] ?? ''), true);
@@ -95,10 +96,41 @@ class GeminiClient
     }
 
     /**
+     * Waits until this kind of request ('tts' or 'image') may go out under
+     * config('lessons.generation.requests_per_minute'): calls are spaced 60 / rpm seconds apart.
+     * The next free slot lives in the cache (shared by the CLI run and Horizon jobs); a short lock
+     * hands out slots one at a time, the wait itself happens outside the lock.
+     */
+    private function pace(string $kind): void
+    {
+        $rpm = (int) config("lessons.generation.requests_per_minute.{$kind}", 0);
+
+        if ($rpm <= 0) {
+            return;
+        }
+
+        $interval = 60 / $rpm;
+        $key = "lessons:gemini-pace:{$kind}";
+
+        $wait = Cache::lock("{$key}:lock", 10)->block(10, function () use ($key, $interval): float {
+            $now = now()->getPreciseTimestamp() / 1_000_000;
+            $slot = max($now, (float) Cache::get($key, 0));
+            Cache::put($key, $slot + $interval, 300);
+
+            return $slot - $now;
+        });
+
+        if ($wait > 0) {
+            Sleep::usleep((int) ceil($wait * 1_000_000));
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $body
+     * @param  'tts'|'image'  $kind  request kind for pacing
      * @return array<string, mixed>
      */
-    private function post(array $body, int $timeout): array
+    private function post(array $body, int $timeout, string $kind): array
     {
         if (! self::isConfigured()) {
             throw new RuntimeException('Gemini is not configured (GEMINI_API_KEY).');
@@ -107,6 +139,8 @@ class GeminiClient
         $waits = 0;
 
         while (true) {
+            $this->pace($kind);
+
             try {
                 $response = $this->client($timeout)->post('interactions', $body);
             } catch (ConnectionException $e) {

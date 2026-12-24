@@ -102,6 +102,15 @@ return [
 
         /* Gemini 429 on a per-minute limit: wait (its retryDelay, 5-90 s) up to this many times per call. */
         'rate_limit_waits' => 4,
+        /*
+         * Requests per minute this app allows itself per model, below Gemini's Tier 1 limits (TTS 10,
+         * Nano Banana 100 RPM): calls are spaced evenly (60 / rpm seconds apart) across all processes
+         * through the cache, so a run never hits the per-minute limit. 0 or null = no pacing.
+         */
+        'requests_per_minute' => [
+            'tts' => (int) env('LESSONS_TTS_RPM', 8),
+            'image' => (int) env('LESSONS_IMAGE_RPM', 60),
+        ],
         /* MP3 encoding with ffmpeg (mono). */
         'mp3_bitrate' => '64k',
         'ffmpeg' => env('FFMPEG_BINARY', 'ffmpeg'),

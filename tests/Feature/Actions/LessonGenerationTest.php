@@ -575,3 +575,31 @@ it('marks the generation failed when the worker dies', function () {
     expect($lesson->refresh()->generation_meta['state'])->toBe(LessonGenerator::STATE_FAILED)
         ->and($lesson->generation_meta['error'])->toBe('Job failed: timed out');
 });
+
+it('spaces Gemini calls to stay under the per-minute limit of each model', function () {
+    config(['lessons.generation.requests_per_minute' => ['tts' => 6, 'image' => 0]]);
+    $this->freezeTime();
+    Sleep::fake(syncWithCarbon: true);
+    Http::fake(['*' => Http::response(['outputs' => [['type' => 'audio', 'mime_type' => 'audio/wav', 'data' => base64_encode('RIFFfake')]]])]);
+    $client = app(GeminiClient::class);
+
+    $client->speech('One.', 'Sulafat', 'calm');
+    $client->speech('Two.', 'Sulafat', 'calm');
+    $client->speech('Three.', 'Sulafat', 'calm');
+
+    // 6 per minute = one call every 10 s: the first goes at once, the next two wait 10 s each.
+    Sleep::assertSleptTimes(2);
+    Sleep::assertSequence([Sleep::usleep(10_000_000), Sleep::usleep(10_000_000)]);
+    Http::assertSentCount(3);
+});
+
+it('does not pace Gemini calls when the per-minute setting is off', function () {
+    config(['lessons.generation.requests_per_minute' => ['tts' => 0, 'image' => 0]]);
+    Sleep::fake();
+    Http::fake(['*' => Http::response(['outputs' => [['type' => 'audio', 'mime_type' => 'audio/wav', 'data' => base64_encode('RIFFfake')]]])]);
+
+    app(GeminiClient::class)->speech('One.', 'Sulafat', 'calm');
+    app(GeminiClient::class)->speech('Two.', 'Sulafat', 'calm');
+
+    Sleep::assertNeverSlept();
+});
