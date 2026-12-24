@@ -161,6 +161,7 @@ return [
         'briefs_files' => [
             'starter' => database_path('data/lessons/starter.php'),
             'batch2' => database_path('data/lessons/batch2.php'),
+            'batch3' => database_path('data/lessons/batch3.php'),
         ],
     ],
 

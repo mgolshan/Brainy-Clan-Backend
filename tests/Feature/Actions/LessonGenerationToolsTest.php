@@ -42,8 +42,7 @@ it('ships 18 valid batch-2 briefs, 3 per category, after the starter ones', func
 
     expect($batch2)->toHaveCount(18)
         ->and($perCategory)->toBe(['health-body' => 3, 'animals' => 3, 'science-nature' => 3, 'space' => 3, 'safety' => 3, 'everyday-skills' => 3])
-        ->and($starter->sets())->toBe(['starter', 'batch2'])
-        ->and(array_keys($starter->all()))->toBe([...array_keys($starter->all('starter')), ...array_keys($batch2)]);
+        ->and($starter->sets())->toBe(['starter', 'batch2', 'batch3']);
 
     foreach ($batch2 as $brief) {
         expect(mb_strlen($brief->topic))->toBeGreaterThan(200)
@@ -52,6 +51,27 @@ it('ships 18 valid batch-2 briefs, 3 per category, after the starter ones', func
     }
 
     expect($batch2['water-safety']->topic)->toContain('911');
+});
+
+it('ships 24 valid batch-3 briefs, 4 per category, after the batch-2 ones, with no slug repeated', function () {
+    $starter = app(StarterBriefs::class);
+    $batch3 = $starter->all('batch3');
+    $perCategory = collect($batch3)->countBy(fn (LessonBrief $brief) => $brief->category)->all();
+    $slugs = [...array_keys($starter->all('starter')), ...array_keys($starter->all('batch2')), ...array_keys($batch3)];
+
+    expect($batch3)->toHaveCount(24)
+        ->and($perCategory)->toBe(['health-body' => 4, 'animals' => 4, 'science-nature' => 4, 'space' => 4, 'safety' => 4, 'everyday-skills' => 4])
+        ->and($slugs)->toHaveCount(72)
+        ->and(array_unique($slugs))->toHaveCount(72)
+        ->and(array_keys($starter->all()))->toBe($slugs);
+
+    foreach ($batch3 as $brief) {
+        expect(mb_strlen($brief->topic))->toBeGreaterThan(200)
+            ->and($brief->minAge)->not->toBeNull()
+            ->and($brief->sort)->toBeGreaterThan(8);
+    }
+
+    expect($batch3['electricity-safety']->topic)->toContain('911');
 });
 
 it('rejects an unknown brief file and a slug repeated across files', function () {

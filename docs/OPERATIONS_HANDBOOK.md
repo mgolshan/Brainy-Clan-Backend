@@ -841,9 +841,9 @@ Progress, errors, model ids, prompt version and call/token counts are in the les
   (English), optional slug → **Generate lesson** (queued on Horizon `ai`, about 3–6 min).
   **Resume** on a failed or incomplete row generates only what is missing.
 - Command (brief files in `database/data/lessons/`, listed in config
-  `lessons.generation.briefs_files`: `starter.php` = 30 starter briefs, `batch2.php` = 18 more):
+  `lessons.generation.briefs_files`: `starter.php` = 30 starter briefs, `batch2.php` = 18 more, `batch3.php` = 24 more):
   `docker compose exec app php artisan lessons:generate --all` (every file, in order) or
-  `--briefs=batch2 --all` (one file), or `--brief=penguins --brief=magnets`. After adding a
+  `--briefs=batch3 --all` (one file), or `--brief=penguins --brief=magnets`. After adding a
   brief file, run `php artisan config:cache` if the config is cached. `--only=script|pictures|audio` runs one step, `--force` redoes the chosen
   steps (not for published lessons), `--queue` hands the lessons to Horizon, `--dry-run` shows
   what would run, `--wait-for-quota` sleeps through a Gemini quota error until the reset time
