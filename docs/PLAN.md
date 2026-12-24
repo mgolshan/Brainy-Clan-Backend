@@ -344,7 +344,7 @@ as written there; if something must change, update `docs/API.md` first and note 
     family children; self-set PINs must be typed by their owner). No `family_activity` push. Contract: API.md
     "Family round".
 - **Watch & Learn lessons (2026-12-22, Moe).** Short illustrated, narrated lessons followed by a few questions.
-  - **Names:** the bottom tab **Play** becomes **Learn** (fr « Apprendre ») with a switch **Games | Videos**
+  - **Names:** the bottom tab **Play** becomes **Explore** (fr « Explorer »; first Learn, renamed 2026-12-23 by Moe) with a switch **Games | Videos**
     (fr « Jeux | Vidéos »); docs and website call the section "Watch & Learn" (fr « Regarde et apprends »).
   - **Length:** 30–180 seconds per language for now (Moe; settings `lessons.min_seconds` /
     `lessons.max_seconds`, checked when publishing). Some categories may get longer lessons later.
@@ -720,7 +720,7 @@ lessons"). Contract: API.md "Lessons".
   docker-compose, policy `lessons`, `/lesson-categories`, `/lessons/*`, lesson play sessions, family view,
   Filament "Lessons" group (categories, lessons with scenes, questions, preview, publishing rule), the 6 starter
   categories; clarifications in API.md "Built (2026-12-22)". In parallel: the generator (30+ starter lessons)
-  and the app (Learn tab, Games | Videos).
+  and the app (Explore tab, Games | Videos).
 - **Next:** create the R2 bucket, token and `cdn.brainyclan.com` (LAUNCH_CHECKLIST), review and publish the
   generated starter lessons, Moe's device tests.
 

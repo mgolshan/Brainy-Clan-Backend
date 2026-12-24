@@ -1598,7 +1598,7 @@ video (slow pan/zoom on the picture, caption, voice) and then asks the questions
 the app: pictures and audio are uploaded to object storage (S3-compatible) and **always read through the
 CDN** (`MEDIA_CDN_URL`); the API returns absolute CDN URLs and never storage URLs.
 
-Names: the bottom tab **Play** is renamed **Learn** (fr **Apprendre**); the tab has a two-way switch
+Names: the bottom tab **Play** is renamed **Explore** (fr **Explorer**; first called Learn, renamed 2026-12-23); the tab has a two-way switch
 **Games | Videos** (fr **Jeux | Vidéos**). Docs and the website call the section "Watch & Learn"
 (fr « Regarde et apprends »).
 
