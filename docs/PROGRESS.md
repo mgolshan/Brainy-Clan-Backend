@@ -397,6 +397,11 @@ curl http://localhost:8080/api/v1/health
 
 ## Log
 
+### 2026-12-24 More content and content shipping
+- 812 new bilingual seed questions across 11 areas (thinnest leaves first, ~40-50% difficulty 1-4); no existing item changed. Loaded into dev with `ContentSeeder::runQuestionBank()` on the new items only, because a full seeder run re-saves every seed item and undoes admin edits.
+- `content:export` / `content:import` (DEPLOY.md §13, handbook §8.7): bundles lessons, scenes, lesson questions, cast, media and admin-made items with a sha256 manifest; import validates, uploads media first, upserts by stable keys, never deletes, `--dry-run`. Seed items edited in the admin are reported, not shipped.
+- 18 batch-2 lesson briefs (`database/data/lessons/batch2.php`, `--briefs=` option, cast swim outfit). Scripts done; pictures for 16 of 18 (Gemini credit ran out: visiting-the-library s8 and helping-at-home remain). Narration for all unnarrated lessons runs in one waiting `lessons:generate --all --only=audio --wait-for-quota` (log `storage/logs/lessons-narration.log`), blocked on Gemini credit (402).
+
 ### 2026-12-23 Lessons: picture rules, one-click publish, cast, subtitles
 - Moe's picture and people rules written into PLAN.md, both CLAUDE.md files, the handbook and the generator (house style, script prompt, validator).
 - Admin **Publish** now publishes the draft questions with the lesson (row, edit page, status field; bulk "Publish lessons and questions").
