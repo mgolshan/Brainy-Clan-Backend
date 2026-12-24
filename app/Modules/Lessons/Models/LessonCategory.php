@@ -93,8 +93,9 @@ class LessonCategory extends Model
         return $this->name[$locale] ?? $this->name['en'] ?? $this->slug;
     }
 
+    /** Hidden only from members younger than min_age (max_age is a recommendation, as on lessons). */
     public function allowsAge(?int $age): bool
     {
-        return $age === null || (($this->min_age === null || $age >= $this->min_age) && ($this->max_age === null || $age <= $this->max_age));
+        return $age === null || $this->min_age === null || $age >= $this->min_age;
     }
 }

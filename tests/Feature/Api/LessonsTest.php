@@ -199,6 +199,17 @@ it('hides lessons outside the member\'s age and 404s for an inactive or empty ca
     $this->getJson('/api/v1/lesson-categories/999999/lessons')->assertNotFound();
 });
 
+it('never hides a lesson from members older than its max_age (a recommendation only)', function () {
+    $category = LessonCategory::factory()->create(['max_age' => 10]);
+    $kids = lsLesson($category, ['min_age' => 4, 'max_age' => 10]);
+    lsAs(Family::TIER_FAMILY, 40);
+
+    $this->getJson('/api/v1/lesson-categories')->assertOk()->assertJsonPath('data.0.id', $category->id);
+    $this->getJson("/api/v1/lesson-categories/{$category->id}/lessons")->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $kids->id);
+    $this->getJson("/api/v1/lessons/{$kids->id}")->assertOk();
+});
+
 it('resolves strings to the member\'s locale with an English fallback', function () {
     $category = LessonCategory::factory()->create(['name' => ['en' => 'Animals', 'fr' => 'Animaux']]);
     $lesson = lsLesson($category, ['title' => ['en' => 'Cats', 'fr' => 'Les chats'], 'summary' => ['en' => 'About cats']]);

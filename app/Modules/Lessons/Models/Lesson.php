@@ -132,15 +132,16 @@ class Lesson extends Model
     }
 
     /**
-     * Lessons that fit this age (null bounds = no limit; null age = no filter).
+     * Lessons this age may see: hidden only from members younger than min_age. max_age is the
+     * recommended upper age and never hides a lesson (parents and older siblings watch with the
+     * young ones). Null age = no filter.
      *
      * @param  Builder<Lesson>  $query
      */
     public function scopeForAge(Builder $query, ?int $age): void
     {
         if ($age !== null) {
-            $query->where(fn (Builder $q) => $q->whereNull('lessons.min_age')->orWhere('lessons.min_age', '<=', $age))
-                ->where(fn (Builder $q) => $q->whereNull('lessons.max_age')->orWhere('lessons.max_age', '>=', $age));
+            $query->where(fn (Builder $q) => $q->whereNull('lessons.min_age')->orWhere('lessons.min_age', '<=', $age));
         }
     }
 
@@ -159,7 +160,7 @@ class Lesson extends Model
 
     public function allowsAge(?int $age): bool
     {
-        return $age === null || (($this->min_age === null || $age >= $this->min_age) && ($this->max_age === null || $age <= $this->max_age));
+        return $age === null || $this->min_age === null || $age >= $this->min_age;
     }
 
     public function localizedTitle(string $locale): string

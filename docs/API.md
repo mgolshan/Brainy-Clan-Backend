@@ -1623,7 +1623,8 @@ Lesson (list item):
   "thumbnail_url": "https://cdn.example.com/lessons/3f1c…/thumb-1a2b3c.webp",
   "question_count": 3, "is_locked": false, "completed": true, "best_score": 2 }
 ```
-- Visible lessons: `published`, the member's age within `min_age..max_age` (null = no bound).
+- Visible lessons: `published`, and the member is at least `min_age` (null = no bound). `max_age` is the
+  recommended upper age only and never hides a lesson (changed 2026-12-23: parents and older siblings watch too).
   Sorted by `sort`, then `id`.
 - `is_locked`: the category is locked, or the lesson's position in its category (1-based, in sort
   order, among visible lessons) is beyond `lessons.max_lessons_per_category`.
@@ -1725,7 +1726,7 @@ the member's completed lessons, most recent first, up to 50. Shown on the member
   (added column; seeded: health-body → Human Body, animals → Animals, science-nature → Science & Nature, space → Space,
   safety and everyday-skills → Life Skills & Safety). Session `category_id` is that category. Goals limited to
   categories count lesson points of those categories (subtrees, as for games).
-- Lists: categories also need their own age range to fit (`lesson_categories.min_age/max_age`); `is_locked` counts the
+- Lists: categories also need the member to be at least their `lesson_categories.min_age` (their `max_age` never hides); `is_locked` counts the
   listed categories in sort order (then id). `question_count` = question positions with a published
   `multiple_choice` item in the member's locale or in English. `best_score` = most correct answers in one completed
   run (practice runs included); `completed` / `completed_count` count completed runs only.
